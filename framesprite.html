@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="comun.js"></script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FrameSprite Creator</title>
+<style>
+/* Fuente de Minecraft: primero la instalada en el sistema, luego un archivo junto a este HTML
+   (Minecraft.ttf / Minecraft.otf) y por último una copia en línea (Monocraft, estilo Minecraft). */
+@font-face{
+  font-family:'MC';
+  src:local('Minecraft'),local('Minecraft Regular'),local('Minecraft-Regular'),
+      url('Minecraft.ttf') format('truetype'),
+      url('Minecraft.otf') format('opentype'),
+      url('https://cdn.jsdelivr.net/gh/IdreesInc/Monocraft@main/dist/Monocraft-ttf/Monocraft.ttf') format('truetype');
+  font-display:swap;
+}
+:root{--txt:#fff;--mut:#b4b4b4;--gold:#ffaa00}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{font-size:15px}
+body{
+  margin:0;color:var(--txt);
+  font-family:'MC','Minecraft',monospace,sans-serif;
+  background:#151515;
+  -webkit-font-smoothing:none;font-smooth:never;line-height:1.45;
+}
+:lang(zh) body,body:lang(zh){font-family:'MC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC','Noto Sans SC',sans-serif}
+:lang(ja) body,body:lang(ja){font-family:'MC','Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo','Noto Sans CJK JP','Noto Sans JP',sans-serif}
+html:lang(zh) body{font-family:'MC','PingFang SC','Microsoft YaHei','Noto Sans CJK SC','Noto Sans SC',sans-serif}
+html:lang(ja) body{font-family:'MC','Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo','Noto Sans CJK JP','Noto Sans JP',sans-serif}
+
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #2e2e2e}
+h1{margin:0;font-size:1.5rem;color:#5eff4a;font-weight:normal;letter-spacing:1px}
+.sub{margin:2px 0 0;color:var(--mut);font-size:.8rem}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+main{display:grid;grid-template-columns:minmax(300px,5fr) minmax(320px,7fr);gap:14px;padding:14px;max-width:1500px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:10px}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{background:#202020;border:1px solid #333;padding:12px 14px}
+h2{margin:0 0 10px;font-size:1rem;font-weight:normal;color:var(--gold)}
+details summary{cursor:pointer;color:var(--gold);font-size:1rem;list-style:none}
+details summary::before{content:'+ ';color:#888}
+details[open] summary::before{content:'− '}
+details[open] summary{margin-bottom:10px}
+.ref{border-left:3px solid #5eff4a;background:#1a1a1a;padding:8px 12px;margin:0 0 10px;font-size:.85rem}
+.ref b{display:block;font-weight:normal;color:#fff;margin-bottom:4px}
+.chip{display:inline-block;background:#000;border:1px solid #444;padding:1px 6px;margin:0 6px 4px 0;font-size:.85rem}
+.chip .nm{color:#5eff4a}.chip .nu{color:var(--gold)}
+.ref span.tx{display:block;color:var(--mut);margin-top:2px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.gh{grid-column:1/-1;color:#5eff4a;font-size:.85rem;border-bottom:1px solid #333;padding:4px 0 2px;margin-top:4px}
+.mut{color:var(--mut);font-size:.85rem;margin:6px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:6px 0}
+
+.btn{font:inherit;color:#fff;background:#333;border:1px solid #555;padding:6px 12px;cursor:pointer;min-height:34px}
+.btn:hover{background:#444;border-color:#888}
+.btn:active{background:#222}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.green{background:#2f6b1c;border-color:#4f9a34}
+.btn.green:hover{background:#3f8a28}
+.btn.red:hover{background:#8a3333}
+.btn.big{padding:9px 16px}
+.btn.on{background:#2d56a8;border-color:#6d94e0}
+.tag{color:var(--gold);font-size:.8rem;margin-left:6px;text-shadow:2px 2px 0 #3f2a00}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+
+input[type=text],input[type=number],select{font:inherit;color:#fff;background:#111;border:1px solid #555;padding:5px 7px;min-height:32px;max-width:100%}
+input[type=number]{width:5.5em}
+input[type=text]{width:100%}
+select{background:#111}
+input[type=checkbox],input[type=radio]{accent-color:#5eff4a;width:16px;height:16px;vertical-align:middle}
+input[type=range]{accent-color:#5eff4a;vertical-align:middle;max-width:160px}
+.line{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+
+.drop{border:3px dashed #8b8b8b;padding:16px;text-align:center;color:var(--mut);cursor:pointer;margin:8px 0;font-size:.9rem;background:#2e2e2e}
+.drop.over{border-color:#5eff4a;color:#fff;background:#244018}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;max-height:430px;overflow:auto;padding:2px}
+.card{background:#1a1a1a;border:1px solid #333;padding:5px;display:flex;flex-direction:column;gap:4px}
+.th{aspect-ratio:1;background:repeating-conic-gradient(#555 0 25%,#444 0 50%) 0 0/12px 12px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.th img{max-width:100%;max-height:100%;image-rendering:pixelated}
+.lb{font-size:.72rem;color:var(--mut);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;gap:3px;align-items:center;justify-content:space-between}
+.sb{padding:0;min-width:26px;width:26px;height:26px;min-height:26px;font-size:.85rem;line-height:1}
+.badge{flex:1;text-align:center;background:#000;border:2px solid #777;font-size:.8rem;padding:2px 0;color:var(--gold)}
+
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px}
+.fields .f{display:flex;flex-direction:column;gap:4px;font-size:.85rem}
+.fields .f.chk{flex-direction:row;align-items:center;gap:8px}
+
+.view{background:repeating-conic-gradient(#4a4a4a 0 25%,#3b3b3b 0 50%) 0 0/16px 16px;border:1px solid #333;padding:8px;overflow:auto;max-height:540px;text-align:center;min-height:120px}
+.view.bg-dark{background:#111}.view.bg-light{background:#eee}.view.bg-green{background:#00b140}
+.view canvas{image-rendering:pixelated;display:inline-block;vertical-align:top}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 10px;margin:10px 0 0}
+.stats div{background:#1a1a1a;border:1px solid #333;padding:4px 8px;font-size:.8rem}
+.stats b{display:block;color:var(--gold);font-weight:normal;font-size:.72rem}
+#status{color:#7fd0ff;min-height:1.2em;margin:6px 0 0;font-size:.85rem}
+#warn{color:#ff9a5a;font-size:.85rem;margin:4px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000d;border:2px solid #fff;padding:8px 14px;z-index:9;max-width:90vw}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>FrameSprite Creator</h1>
+    <p class="sub" data-i="subtitle"></p>
+  </div>
+  <div class="tools">
+    
+    
+  </div>
+</header>
+
+<main>
+  <div class="col">
+    <!-- 1. FRAMES -->
+    <section class="panel">
+      <h2 data-i="sFrames"></h2>
+      <div class="ref">
+        <b data-i="refTitle"></b>
+        <span class="chip"><span class="nm">idle</span><span class="nu">0001</span></span><span class="chip"><span class="nm">idle</span><span class="nu">0002</span></span><span class="chip"><span class="nm">idle</span><span class="nu">0003</span></span><span class="chip"><span class="nm">walk</span><span class="nu">0001</span></span>
+        <span class="tx" data-i="refBody"></span>
+      </div>
+      <div class="opts">
+        <button class="btn green" id="optFiles" data-i="optFiles"></button>
+        <button class="btn" id="optFolder" data-i="optFolder"></button>
+        <button class="btn" id="optZip" data-i="optZip"></button>
+      </div>
+      <input type="file" id="files" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.zip,application/zip" multiple hidden>
+      <input type="file" id="folder" webkitdirectory directory multiple hidden>
+      <input type="file" id="zipIn" accept=".zip,application/zip,application/x-zip-compressed" multiple hidden>
+      <div class="bar"><span id="count" class="mut"></span><button class="btn" id="dedupBtn" data-i="dedupBtn"></button><button class="btn red" id="clearBtn" data-i="clear"></button></div>
+      <div id="frames" class="grid"></div>
+    </section>
+
+    <!-- 2. DUPLICAR -->
+    <section class="panel">
+      <h2 data-i="sDup"></h2>
+      <div class="seg">
+        <button class="btn" id="mManual"><span data-i="manual"></span><span class="tag">★ <span data-i="rec"></span></span></button>
+        <button class="btn" id="mAuto" data-i="auto"></button>
+      </div>
+      <div id="manualBox"><p class="mut" data-i="manualHelp"></p><button class="btn" id="resetCopies" data-i="resetCopies"></button></div>
+      <div id="autoBox" hidden>
+        <label class="line"><input type="radio" name="ak" value="each" checked>
+          <span data-i="autoEach1"></span> <input type="number" id="autoEach" min="1" max="99" value="2"> <span data-i="autoEach2"></span></label>
+        <label class="line"><input type="radio" name="ak" value="fill">
+          <span data-i="autoFill1"></span> <input type="number" id="autoFill" min="1" max="3000" value="24"> <span data-i="autoFill2"></span></label>
+        <p class="mut" data-i="autoHelp"></p>
+      </div>
+    </section>
+
+    <!-- 3. AJUSTES -->
+    <section class="panel">
+      <details>
+      <summary data-i="sSet"></summary>
+      <div class="fields">
+        <div class="f"><span data-i="name"></span><input type="text" id="sName" value="sprite"></div>
+        <div class="f"><span data-i="pad"></span><input type="number" id="sPad" min="0" max="32" value="1"></div>
+        <div class="f"><span data-i="maxSize"></span>
+          <select id="sMax"><option>1024</option><option>2048</option><option selected>4096</option><option>8192</option><option>16384</option></select></div>
+        <div class="f"><span data-i="rotate"></span>
+          <select id="sRot"><option value="auto" data-i="rotAuto"></option><option value="always" data-i="rotAlways"></option><option value="never" data-i="rotNever"></option></select></div>
+        <div class="f"><span data-i="dataFmt"></span>
+          <select id="sData"><option value="xml">XML (Sparrow)</option><option value="json">JSON</option></select></div>
+        <div class="f"><span data-i="imgFmt"></span>
+          <select id="sImg"><option value="png">PNG</option><option value="webp">WebP</option></select></div>
+        <label class="f chk"><input type="checkbox" id="sPow2"><span data-i="pow2"></span></label>
+        <label class="f chk"><input type="checkbox" id="sShare" checked><span data-i="share"></span></label>
+      </div>
+      <p class="mut" data-i="rotNote"></p>
+      </details>
+    </section>
+  </div>
+
+  <div class="col">
+    <!-- 4. VISTA -->
+    <section class="panel">
+      <h2 data-i="sPrev"></h2>
+      <div class="seg">
+        <button class="btn" id="tAtlas" data-i="tAtlas"></button>
+        <button class="btn" id="tAnim" data-i="tAnim"></button>
+        <label style="margin-left:auto"><span data-i="bg"></span>
+          <select id="bgSel">
+            <option value="checker" data-i="bgChecker"></option><option value="dark" data-i="bgDark"></option>
+            <option value="light" data-i="bgLight"></option><option value="green" data-i="bgGreen"></option>
+          </select></label>
+      </div>
+
+      <div id="atlasTab">
+        <div class="bar">
+          <label><span data-i="zoom"></span> <input type="range" id="zoom" min="10" max="800" step="10" value="100"> <span id="zv">100%</span></label>
+          <button class="btn" id="fitBtn" data-i="fit"></button>
+          <label><input type="checkbox" id="outl" checked> <span data-i="outlines"></span></label>
+        </div>
+        <div id="vw" class="view"><canvas id="view"></canvas><p id="noPrev" class="mut" data-i="noPrev"></p></div>
+      </div>
+
+      <div id="animTab" hidden>
+        <div class="bar">
+          <button class="btn green" id="playBtn"></button>
+          <label><span data-i="fps"></span> <input type="range" id="fps" min="1" max="60" value="12"> <span id="fpsv">12</span></label>
+          <select id="animSel" hidden></select>
+        </div>
+        <div id="aw" class="view"><canvas id="anim" width="1" height="1"></canvas></div>
+        <div class="bar"><input type="range" id="scrub" min="0" max="0" value="0" style="flex:1;max-width:none"><span id="fname" class="mut"></span></div>
+      </div>
+
+      <p id="status"></p>
+      <p id="warn"></p>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <!-- 5. DESCARGAR -->
+    <section class="panel">
+      <h2 data-i="sExport"></h2>
+      <div class="bar">
+        <button class="btn big" id="dlImg" data-i="dlImg"></button>
+        <button class="btn big" id="dlData" data-i="dlData"></button>
+        <button class="btn big green" id="dlZip" data-i="dlZip"></button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+'use strict';
+/*PACK_START*/
+// ---------- Empaquetador MaxRects (con rotación opcional) ----------
+function pruneFree(list){
+  for(let i=0;i<list.length;i++){
+    for(let j=i+1;j<list.length;j++){
+      const a=list[i],b=list[j];
+      if(a.x>=b.x&&a.y>=b.y&&a.x+a.w<=b.x+b.w&&a.y+a.h<=b.y+b.h){list.splice(i,1);i--;break;}
+      if(b.x>=a.x&&b.y>=a.y&&b.x+b.w<=a.x+a.w&&b.y+b.h<=a.y+a.h){list.splice(j,1);j--;}
+    }
+  }
+  return list;
+}
+function maxRects(items,W,H,allowRot,heur){
+  let free=[{x:0,y:0,w:W,h:H}];
+  const placed=[];
+  for(const it of items){
+    let best=null;
+    for(const r of free){
+      for(const rot of (allowRot&&it.w!==it.h)?[false,true]:[false]){
+        const w=rot?it.h:it.w,h=rot?it.w:it.h;
+        if(w>r.w||h>r.h)continue;
+        const lw=r.w-w,lh=r.h-h;
+        let s1,s2;
+        if(heur==='bssf'){s1=Math.min(lw,lh);s2=Math.max(lw,lh);}
+        else if(heur==='baf'){s1=r.w*r.h-w*h;s2=Math.min(lw,lh);}
+        else{s1=r.y+h;s2=r.x;}
+        if(!best||s1<best.s1||(s1===best.s1&&s2<best.s2))best={s1,s2,x:r.x,y:r.y,w,h,rot};
+      }
+    }
+    if(!best)return null;
+    placed.push({key:it.key,x:best.x,y:best.y,w:best.w,h:best.h,rot:best.rot});
+    const bx=best.x,by=best.y,bw=best.w,bh=best.h,nf=[];
+    for(const r of free){
+      if(bx>=r.x+r.w||bx+bw<=r.x||by>=r.y+r.h||by+bh<=r.y){nf.push(r);continue;}
+      if(bx>r.x)nf.push({x:r.x,y:r.y,w:bx-r.x,h:r.h});
+      if(bx+bw<r.x+r.w)nf.push({x:bx+bw,y:r.y,w:r.x+r.w-(bx+bw),h:r.h});
+      if(by>r.y)nf.push({x:r.x,y:r.y,w:r.w,h:by-r.y});
+      if(by+bh<r.y+r.h)nf.push({x:r.x,y:by+bh,w:r.w,h:r.y+r.h-(by+bh)});
+    }
+    free=pruneFree(nf);
+  }
+  return placed;
+}
+function nextPow2(n){let p=1;while(p<n)p<<=1;return p;}
+// items: [{key,w,h}] (w/h ya incluyen la separación). Devuelve {W,H,place:Map(key->{x,y,rot,w,h})}
+function bestPack(items,limit,rotMode,pow2,pad){
+  const total=items.reduce((a,i)=>a+i.w*i.h,0);
+  const sorted=[...items].sort((a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h);
+  const rots=rotMode==='never'?[false]:rotMode==='always'?[true]:[false,true];
+  const heavy=items.length>300;
+  const heur=heavy?['bssf']:['bssf','baf','bl'];
+  const mults=heavy?[1,1.3,1.8]:[0.85,1,1.12,1.3,1.5,1.8,2.4];
+  let best=null;
+  for(const rot of rots){
+    let minW=0;
+    for(const i of items)minW=Math.max(minW,rot?Math.min(i.w,i.h):i.w);
+    minW-=pad;
+    const base=Math.sqrt(total),ws=new Set();
+    for(const m of mults){
+      let w=Math.max(Math.ceil(base*m)-pad,minW,1);
+      if(pow2)w=nextPow2(w);
+      ws.add(Math.min(w,limit));
+    }
+    for(const cw of ws){
+      for(const h of heur){
+        const placed=maxRects(sorted,cw+pad,limit+pad,rot,h);
+        if(!placed)continue;
+        let mx=0,my=0;
+        for(const p of placed){mx=Math.max(mx,p.x+p.w-pad);my=Math.max(my,p.y+p.h-pad);}
+        let W=mx,H=my;
+        if(pow2){W=nextPow2(W);H=nextPow2(H);}
+        const area=W*H;
+        if(!best||area<best.area||(area===best.area&&Math.abs(W-H)<Math.abs(best.W-best.H)))best={area,W,H,placed};
+      }
+    }
+  }
+  if(!best)return null;
+  const place=new Map();
+  for(const p of best.placed)place.set(p.key,{x:p.x,y:p.y,rot:p.rot,w:p.w-pad,h:p.h-pad});
+  return {W:best.W,H:best.H,place};
+}
+// Secuencia final (manual: repeticiones por frame; auto: regla global)
+function computeCounts(n,mode,autoKind,autoEach,autoFill,repeats){
+  if(!n)return [];
+  if(mode==='manual')return repeats.slice();
+  if(autoKind==='each')return Array(n).fill(autoEach);
+  const T=Math.max(autoFill,n),base=Math.floor(T/n),extra=T%n;
+  return Array.from({length:n},(_,i)=>base+Math.floor((i+1)*extra/n)-Math.floor(i*extra/n));
+}
+const escXml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function buildXML(imgName,entries,place){
+  let o='<?xml version="1.0" encoding="utf-8"?>\n<TextureAtlas imagePath="'+escXml(imgName)+'">\n';
+  for(const e of entries){
+    const p=place.get(e.key);
+    o+='\t<SubTexture name="'+escXml(e.name)+'" x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'"';
+    if(p.rot)o+=' rotated="true" frameX="0" frameY="0" frameWidth="'+e.fw+'" frameHeight="'+e.fh+'"';
+    o+='/>\n';
+  }
+  return o+'</TextureAtlas>\n';
+}
+function buildJSON(imgName,entries,place,W,H){
+  const frames={};
+  for(const e of entries){
+    const p=place.get(e.key);
+    frames[e.name]={frame:{x:p.x,y:p.y,w:p.w,h:p.h},rotated:!!p.rot,trimmed:false,
+      spriteSourceSize:{x:0,y:0,w:e.fw,h:e.fh},sourceSize:{w:e.fw,h:e.fh}};
+  }
+  return JSON.stringify({frames,meta:{app:'FrameSprite Creator',version:'1.0',image:imgName,format:'RGBA8888',size:{w:W,h:H},scale:'1'}},null,2);
+}
+/*PACK_END*/
+
+// ---------- Idiomas ----------
+const I={};
+I['es-ES']={
+ subtitle:'Crea sprites a partir de fotogramas y descarga el PNG con su XML o JSON',lang:'Idioma',font:'Cargar fuente',fontTip:'Si no se ve la fuente de Minecraft, carga tu archivo .ttf/.otf',
+ sFrames:'1. Fotogramas',add:'Añadir imágenes',drop:'Arrastra aquí tus imágenes (PNG, WebP, JPG, GIF). Los GIF/WebP animados se separan en fotogramas.',clear:'Vaciar todo',empty:'Todavía no hay fotogramas.',
+ count:'{n} fotogramas · {m} en la animación',dup:'Duplicar',less:'Quitar una copia',del:'Eliminar',left:'Mover a la izquierda',right:'Mover a la derecha',
+ sDup:'2. Duplicar fotogramas',manual:'Manual',rec:'Recomendado',auto:'Automático',
+ manualHelp:'Usa «+» (duplicar) y «−» en cada fotograma para decidir exactamente cuántas veces aparece. Así controlas el ritmo de la animación.',
+ autoEach1:'Repetir cada fotograma',autoEach2:'veces',autoFill1:'Completar hasta',autoFill2:'fotogramas en total',autoHelp:'Se aplica a todos los fotogramas por igual; las copias se reparten de forma uniforme.',
+ sSet:'3. Ajustes del atlas',name:'Nombre del sprite',prefix:'Prefijo de los fotogramas',pad:'Separación (px)',maxSize:'Tamaño máximo (px)',pow2:'Tamaño potencia de 2',
+ rotate:'Rotar fotogramas',rotAuto:'Automático (solo si reduce el tamaño)',rotAlways:'Permitir siempre',rotNever:'Nunca',share:'Las copias comparten espacio en el atlas',dataFmt:'Formato de datos',imgFmt:'Formato de imagen',
+ sPrev:'4. Vista previa',tAtlas:'Atlas',tAnim:'Animación',zoom:'Zoom',fit:'Ajustar',outlines:'Mostrar bordes',bg:'Fondo',bgChecker:'Cuadros',bgDark:'Oscuro',bgLight:'Claro',bgGreen:'Verde',
+ play:'Reproducir',pause:'Pausar',fps:'FPS',stSize:'Tamaño',stUse:'Aprovechamiento',stRot:'Rotados',stRegions:'Regiones únicas',stSeq:'Fotogramas',
+ sExport:'5. Descargar',dlImg:'Descargar imagen',dlData:'Descargar datos',dlZip:'Descargar todo (ZIP)',working:'Calculando…',
+ tooBig:'No cabía en {s} px: se ha ampliado el atlas.',noFrames:'Añade fotogramas primero.',
+ rotNote:'Los fotogramas rotados se guardan girados 90° a la derecha y llevan rotated="true" en los datos. Si tu motor no lo admite, elige «Nunca».',
+ decodeErr:'No se pudo leer {f}',noPrev:'Añade fotogramas para ver el sprite.',refTitle:'Cómo nombrar tus fotogramas',refBody:'El nombre es la animación y el número es el orden: idle0001, idle0002… forman la animación «idle». Puedes mezclar varias (walk0001…).',optFiles:'Elegir archivos',optFolder:'Elegir carpeta',optZip:'Elegir .zip',allAnims:'Todas las animaciones',zipErr:'No se pudo abrir el ZIP: {f}',dedupBtn:'Borrar duplicados',dedupDone:'Se borraron {n} fotogramas duplicados.',dedupNone:'No hay fotogramas duplicados.',resetCopies:'Quitar copias',dropHint:'',frameWord:'Fotograma'};
+{
+ const la=s=>s.replace(/fotogramas/g,'frames').replace(/Fotogramas/g,'Frames').replace(/fotograma/g,'frame').replace(/Fotograma/g,'Frame')
+   .replace(/Añadir/g,'Agregar').replace(/Añade/g,'Agrega').replace(/Todavía/g,'Aún');
+ I['es-419']=Object.fromEntries(Object.entries(I['es-ES']).map(([k,v])=>[k,la(v)]));
+ Object.assign(I['es-419'],{sSet:'3. Configuración del atlas',pad:'Espaciado (px)',tooBig:'No cupo en {s} px: se amplió el atlas.',dlImg:'Descargar imagen'});
+}
+I['en']={
+ subtitle:'Build sprites from frames and download the PNG with its XML or JSON',lang:'Language',font:'Load font',fontTip:"If the Minecraft font doesn't show, load your .ttf/.otf file",
+ sFrames:'1. Frames',add:'Add images',drop:'Drop your images here (PNG, WebP, JPG, GIF). Animated GIF/WebP are split into frames.',clear:'Clear all',empty:'No frames yet.',
+ count:'{n} frames · {m} in the animation',dup:'Duplicate',less:'Remove one copy',del:'Delete',left:'Move left',right:'Move right',
+ sDup:'2. Duplicate frames',manual:'Manual',rec:'Recommended',auto:'Automatic',
+ manualHelp:'Use “+” (duplicate) and “−” on each frame to decide exactly how many times it appears. This gives you full control over the timing.',
+ autoEach1:'Repeat every frame',autoEach2:'times',autoFill1:'Fill up to',autoFill2:'frames in total',autoHelp:'Applies to all frames equally; the copies are spread out evenly.',
+ sSet:'3. Atlas settings',name:'Sprite name',prefix:'Frame name prefix',pad:'Padding (px)',maxSize:'Max size (px)',pow2:'Power-of-two size',
+ rotate:'Rotate frames',rotAuto:'Automatic (only if it shrinks the atlas)',rotAlways:'Always allow',rotNever:'Never',share:'Copies share space in the atlas',dataFmt:'Data format',imgFmt:'Image format',
+ sPrev:'4. Preview',tAtlas:'Atlas',tAnim:'Animation',zoom:'Zoom',fit:'Fit',outlines:'Show outlines',bg:'Background',bgChecker:'Checker',bgDark:'Dark',bgLight:'Light',bgGreen:'Green',
+ play:'Play',pause:'Pause',fps:'FPS',stSize:'Size',stUse:'Space used',stRot:'Rotated',stRegions:'Unique regions',stSeq:'Frames',
+ sExport:'5. Download',dlImg:'Download image',dlData:'Download data',dlZip:'Download all (ZIP)',working:'Calculating…',
+ tooBig:'Did not fit in {s} px: the atlas was enlarged.',noFrames:'Add some frames first.',
+ rotNote:'Rotated frames are stored turned 90° clockwise and marked rotated="true" in the data. If your engine does not support it, choose “Never”.',
+ decodeErr:'Could not read {f}',noPrev:'Add frames to see the sprite.',refTitle:'How to name your frames',refBody:'The name is the animation and the number is the order: idle0001, idle0002… make the “idle” animation. You can mix several (walk0001…).',optFiles:'Choose files',optFolder:'Choose folder',optZip:'Choose .zip',allAnims:'All animations',zipErr:'Could not open the ZIP: {f}',dedupBtn:'Delete duplicates',dedupDone:'Deleted {n} duplicate frames.',dedupNone:'No duplicate frames found.',resetCopies:'Remove copies',frameWord:'Frame'};
+I['pt']={
+ subtitle:'Crie sprites a partir de frames e baixe o PNG com seu XML ou JSON',lang:'Idioma',font:'Carregar fonte',fontTip:'Se a fonte do Minecraft não aparecer, carregue seu arquivo .ttf/.otf',
+ sFrames:'1. Frames',add:'Adicionar imagens',drop:'Arraste suas imagens aqui (PNG, WebP, JPG, GIF). GIF/WebP animados são separados em frames.',clear:'Limpar tudo',empty:'Ainda não há frames.',
+ count:'{n} frames · {m} na animação',dup:'Duplicar',less:'Remover uma cópia',del:'Excluir',left:'Mover para a esquerda',right:'Mover para a direita',
+ sDup:'2. Duplicar frames',manual:'Manual',rec:'Recomendado',auto:'Automático',
+ manualHelp:'Use «+» (duplicar) e «−» em cada frame para decidir exatamente quantas vezes ele aparece. Assim você controla o ritmo da animação.',
+ autoEach1:'Repetir cada frame',autoEach2:'vezes',autoFill1:'Completar até',autoFill2:'frames no total',autoHelp:'Vale para todos os frames por igual; as cópias são distribuídas de forma uniforme.',
+ sSet:'3. Configurações do atlas',name:'Nome do sprite',prefix:'Prefixo dos frames',pad:'Espaçamento (px)',maxSize:'Tamanho máximo (px)',pow2:'Tamanho em potência de 2',
+ rotate:'Girar frames',rotAuto:'Automático (só se reduzir o tamanho)',rotAlways:'Permitir sempre',rotNever:'Nunca',share:'Cópias compartilham espaço no atlas',dataFmt:'Formato dos dados',imgFmt:'Formato da imagem',
+ sPrev:'4. Pré-visualização',tAtlas:'Atlas',tAnim:'Animação',zoom:'Zoom',fit:'Ajustar',outlines:'Mostrar bordas',bg:'Fundo',bgChecker:'Xadrez',bgDark:'Escuro',bgLight:'Claro',bgGreen:'Verde',
+ play:'Reproduzir',pause:'Pausar',fps:'FPS',stSize:'Tamanho',stUse:'Aproveitamento',stRot:'Girados',stRegions:'Regiões únicas',stSeq:'Frames',
+ sExport:'5. Baixar',dlImg:'Baixar imagem',dlData:'Baixar dados',dlZip:'Baixar tudo (ZIP)',working:'Calculando…',
+ tooBig:'Não coube em {s} px: o atlas foi ampliado.',noFrames:'Adicione frames primeiro.',
+ rotNote:'Frames girados são salvos rotacionados 90° no sentido horário e marcados com rotated="true" nos dados. Se sua engine não suportar, escolha «Nunca».',
+ decodeErr:'Não foi possível ler {f}',noPrev:'Adicione frames para ver o sprite.',refTitle:'Como nomear seus frames',refBody:'O nome é a animação e o número é a ordem: idle0001, idle0002… formam a animação «idle». Você pode misturar várias (walk0001…).',optFiles:'Escolher arquivos',optFolder:'Escolher pasta',optZip:'Escolher .zip',allAnims:'Todas as animações',zipErr:'Não foi possível abrir o ZIP: {f}',dedupBtn:'Apagar duplicados',dedupDone:'Foram apagados {n} frames duplicados.',dedupNone:'Não há frames duplicados.',resetCopies:'Remover cópias',frameWord:'Frame'};
+I['zh']={
+ subtitle:'用帧制作精灵图，并下载 PNG 及其 XML 或 JSON',lang:'语言',font:'加载字体',fontTip:'如果没有显示 Minecraft 字体，请加载你的 .ttf/.otf 文件',
+ sFrames:'1. 帧',add:'添加图片',drop:'将图片拖到这里（PNG、WebP、JPG、GIF）。动画 GIF/WebP 会被拆分为帧。',clear:'全部清除',empty:'还没有帧。',
+ count:'{n} 帧 · 动画中共 {m} 帧',dup:'复制',less:'移除一份副本',del:'删除',left:'向左移动',right:'向右移动',
+ sDup:'2. 复制帧',manual:'手动',rec:'推荐',auto:'自动',
+ manualHelp:'在每一帧上使用“+”（复制）和“−”，精确决定它出现的次数，从而控制动画节奏。',
+ autoEach1:'每一帧重复',autoEach2:'次',autoFill1:'补足到',autoFill2:'帧（总数）',autoHelp:'对所有帧一视同仁；副本会均匀分布。',
+ sSet:'3. 图集设置',name:'精灵名称',prefix:'帧名前缀',pad:'间距（px）',maxSize:'最大尺寸（px）',pow2:'尺寸取 2 的幂',
+ rotate:'旋转帧',rotAuto:'自动（仅在能缩小尺寸时）',rotAlways:'始终允许',rotNever:'从不',share:'副本共享图集空间',dataFmt:'数据格式',imgFmt:'图片格式',
+ sPrev:'4. 预览',tAtlas:'图集',tAnim:'动画',zoom:'缩放',fit:'适应',outlines:'显示边框',bg:'背景',bgChecker:'棋盘格',bgDark:'深色',bgLight:'浅色',bgGreen:'绿色',
+ play:'播放',pause:'暂停',fps:'帧率',stSize:'尺寸',stUse:'空间利用率',stRot:'已旋转',stRegions:'独立区域',stSeq:'帧数',
+ sExport:'5. 下载',dlImg:'下载图片',dlData:'下载数据',dlZip:'全部下载 (ZIP)',working:'计算中…',
+ tooBig:'无法放入 {s} px：图集已自动放大。',noFrames:'请先添加帧。',
+ rotNote:'旋转的帧会以顺时针 90° 存储，并在数据中标记 rotated="true"。如果你的引擎不支持，请选择“从不”。',
+ decodeErr:'无法读取 {f}',noPrev:'添加帧后即可预览精灵图。',refTitle:'帧的命名方式',refBody:'名称是动画，数字是顺序：idle0001、idle0002… 组成动画“idle”。可以混合多个（walk0001…）。',optFiles:'选择文件',optFolder:'选择文件夹',optZip:'选择 .zip',allAnims:'全部动画',zipErr:'无法打开 ZIP：{f}',dedupBtn:'删除重复帧',dedupDone:'已删除 {n} 个重复帧。',dedupNone:'没有重复帧。',resetCopies:'移除副本',frameWord:'帧'};
+I['ja']={
+ subtitle:'フレームからスプライトを作り、PNGとXMLまたはJSONをダウンロード',lang:'言語',font:'フォント読込',fontTip:'Minecraftフォントが表示されない場合は、.ttf/.otfファイルを読み込んでください',
+ sFrames:'1. フレーム',add:'画像を追加',drop:'ここに画像をドロップ（PNG、WebP、JPG、GIF）。アニメーションGIF/WebPはフレームに分割されます。',clear:'すべて削除',empty:'フレームがありません。',
+ count:'{n} フレーム · アニメーション内 {m}',dup:'複製',less:'コピーを1つ削除',del:'削除',left:'左へ移動',right:'右へ移動',
+ sDup:'2. フレームの複製',manual:'手動',rec:'おすすめ',auto:'自動',
+ manualHelp:'各フレームの「+」（複製）と「−」で、表示回数を正確に決められます。アニメーションのテンポを細かく調整できます。',
+ autoEach1:'各フレームを',autoEach2:'回繰り返す',autoFill1:'合計',autoFill2:'フレームになるまで補う',autoHelp:'すべてのフレームに同じように適用され、コピーは均等に配分されます。',
+ sSet:'3. アトラス設定',name:'スプライト名',prefix:'フレーム名の接頭辞',pad:'余白 (px)',maxSize:'最大サイズ (px)',pow2:'2のべき乗サイズ',
+ rotate:'フレームの回転',rotAuto:'自動（小さくなる場合のみ）',rotAlways:'常に許可',rotNever:'しない',share:'コピーはアトラスの領域を共有',dataFmt:'データ形式',imgFmt:'画像形式',
+ sPrev:'4. プレビュー',tAtlas:'アトラス',tAnim:'アニメーション',zoom:'ズーム',fit:'合わせる',outlines:'枠線を表示',bg:'背景',bgChecker:'市松',bgDark:'暗い',bgLight:'明るい',bgGreen:'緑',
+ play:'再生',pause:'一時停止',fps:'FPS',stSize:'サイズ',stUse:'使用率',stRot:'回転',stRegions:'固有の領域',stSeq:'フレーム',
+ sExport:'5. ダウンロード',dlImg:'画像をダウンロード',dlData:'データをダウンロード',dlZip:'すべてダウンロード (ZIP)',working:'計算中…',
+ tooBig:'{s} px に収まらなかったため、アトラスを拡大しました。',noFrames:'先にフレームを追加してください。',
+ rotNote:'回転したフレームは時計回りに90°回して保存され、データに rotated="true" が付きます。エンジンが非対応の場合は「しない」を選んでください。',
+ decodeErr:'{f} を読み込めませんでした',noPrev:'フレームを追加するとスプライトが表示されます。',refTitle:'フレームの名前の付け方',refBody:'名前がアニメーション、数字が順番です：idle0001、idle0002… で「idle」アニメーションになります。複数の混在もOK（walk0001…）。',optFiles:'ファイルを選択',optFolder:'フォルダを選択',optZip:'.zipを選択',allAnims:'すべてのアニメーション',zipErr:'ZIPを開けませんでした: {f}',dedupBtn:'重複を削除',dedupDone:'重複フレームを{n}個削除しました。',dedupNone:'重複フレームはありません。',resetCopies:'コピーを削除',frameWord:'フレーム'};
+I['de']={
+ subtitle:'Erstelle Sprites aus Frames und lade das PNG samt XML oder JSON herunter',lang:'Sprache',font:'Schrift laden',fontTip:'Wenn die Minecraft-Schrift nicht erscheint, lade deine .ttf/.otf-Datei',
+ sFrames:'1. Frames',add:'Bilder hinzufügen',drop:'Bilder hierher ziehen (PNG, WebP, JPG, GIF). Animierte GIF/WebP werden in Frames zerlegt.',clear:'Alles leeren',empty:'Noch keine Frames.',
+ count:'{n} Frames · {m} in der Animation',dup:'Duplizieren',less:'Eine Kopie entfernen',del:'Löschen',left:'Nach links',right:'Nach rechts',
+ sDup:'2. Frames duplizieren',manual:'Manuell',rec:'Empfohlen',auto:'Automatisch',
+ manualHelp:'Mit „+“ (duplizieren) und „−“ bei jedem Frame legst du genau fest, wie oft er vorkommt. So steuerst du das Tempo der Animation.',
+ autoEach1:'Jeden Frame',autoEach2:'-mal wiederholen',autoFill1:'Auffüllen auf',autoFill2:'Frames insgesamt',autoHelp:'Gilt für alle Frames gleich; die Kopien werden gleichmäßig verteilt.',
+ sSet:'3. Atlas-Einstellungen',name:'Sprite-Name',prefix:'Frame-Präfix',pad:'Abstand (px)',maxSize:'Maximale Größe (px)',pow2:'Zweierpotenz-Größe',
+ rotate:'Frames drehen',rotAuto:'Automatisch (nur wenn es kleiner wird)',rotAlways:'Immer erlauben',rotNever:'Nie',share:'Kopien teilen sich Platz im Atlas',dataFmt:'Datenformat',imgFmt:'Bildformat',
+ sPrev:'4. Vorschau',tAtlas:'Atlas',tAnim:'Animation',zoom:'Zoom',fit:'Einpassen',outlines:'Rahmen anzeigen',bg:'Hintergrund',bgChecker:'Schachbrett',bgDark:'Dunkel',bgLight:'Hell',bgGreen:'Grün',
+ play:'Abspielen',pause:'Pause',fps:'FPS',stSize:'Größe',stUse:'Auslastung',stRot:'Gedreht',stRegions:'Einzigartige Bereiche',stSeq:'Frames',
+ sExport:'5. Herunterladen',dlImg:'Bild herunterladen',dlData:'Daten herunterladen',dlZip:'Alles herunterladen (ZIP)',working:'Berechne…',
+ tooBig:'Passte nicht in {s} px: Der Atlas wurde vergrößert.',noFrames:'Füge zuerst Frames hinzu.',
+ rotNote:'Gedrehte Frames werden um 90° im Uhrzeigersinn gedreht gespeichert und mit rotated="true" markiert. Wenn deine Engine das nicht unterstützt, wähle „Nie“.',
+ decodeErr:'{f} konnte nicht gelesen werden',noPrev:'Füge Frames hinzu, um den Sprite zu sehen.',refTitle:'So benennst du deine Frames',refBody:'Der Name ist die Animation, die Zahl die Reihenfolge: idle0001, idle0002… ergeben die Animation „idle“. Mehrere sind möglich (walk0001…).',optFiles:'Dateien wählen',optFolder:'Ordner wählen',optZip:'.zip wählen',allAnims:'Alle Animationen',zipErr:'ZIP konnte nicht geöffnet werden: {f}',dedupBtn:'Duplikate löschen',dedupDone:'{n} doppelte Frames gelöscht.',dedupNone:'Keine doppelten Frames gefunden.',resetCopies:'Kopien entfernen',frameWord:'Frame'};
+
+const LANGS=[['es-ES','Español (España)','es'],['es-419','Español (Latinoamérica)','es'],['en','English','en'],['pt','Português','pt'],['zh','中文','zh'],['ja','日本語','ja'],['de','Deutsch','de']];
+let lang='es-419';
+const t=(k,v)=>{let s=(I[lang]&&I[lang][k])??I.en[k]??k;if(v)for(const a in v)s=s.replace('{'+a+'}',v[a]);return s;};
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+
+// ---------- Estado ----------
+const state={frames:[],mode:'manual',autoKind:'each',autoEach:2,autoFill:24,
+  name:'sprite',animSel:'',pad:1,maxSize:4096,rot:'auto',dataFmt:'xml',imgFmt:'png',pow2:false,share:true,
+  tab:'atlas',bg:'checker',zoom:100,fit:true,outlines:true,playing:true,fps:12};
+let nextId=1,layout=null,timer=null;
+const atlasCv=document.createElement('canvas');
+const anim={idx:0,acc:0,last:0};
+
+function toast(msg){
+  const d=document.createElement('div');d.className='toast';d.textContent=msg;document.body.appendChild(d);
+  setTimeout(()=>d.remove(),3200);
+}
+function detectLang(){
+  if(window.FM&&I[FM.lang])return FM.lang;
+  try{const s=localStorage.getItem('spriteMakerLang');if(s&&I[s])return s;}catch(e){}
+  const n=(navigator.language||'es').toLowerCase();
+  if(n.startsWith('es'))return (n==='es-es'||n==='es')?'es-ES':'es-419';
+  for(const c of ['en','pt','zh','ja','de'])if(n.startsWith(c))return c;
+  return 'es-419';
+}
+function applyLang(){
+  document.documentElement.lang=(LANGS.find(l=>l[0]===lang)||[])[2]||'es';
+  $$('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+  $$('[data-tip]').forEach(e=>e.title=t(e.dataset.tip));
+  updatePlayBtn();buildAnimSel();renderFrames();renderStats();
+  if(layout)updateFrameName();
+}
+
+// ---------- Importar frames ----------
+async function decodeFile(f){
+  if(/image\/(gif|webp)/.test(f.type)&&'ImageDecoder' in window){
+    try{
+      const dec=new ImageDecoder({data:f.stream(),type:f.type});
+      await dec.tracks.ready;await dec.completed;
+      const n=dec.tracks.selectedTrack.frameCount;
+      if(n>1){
+        const out=[];
+        for(let i=0;i<n;i++){const {image}=await dec.decode({frameIndex:i});out.push(await createImageBitmap(image));image.close();}
+        dec.close();return out;
+      }
+      dec.close();
+    }catch(e){}
+  }
+  return [await createImageBitmap(f)];
+}
+function makeThumb(bm){
+  const S=96,c=document.createElement('canvas');c.width=S;c.height=S;
+  const x=c.getContext('2d');x.imageSmoothingEnabled=false;
+  const k=Math.min(S/bm.width,S/bm.height),w=Math.max(1,Math.round(bm.width*k)),h=Math.max(1,Math.round(bm.height*k));
+  x.drawImage(bm,(S-w)>>1,(S-h)>>1,w,h);return c.toDataURL();
+}
+const IMG_RE=/\.(png|jpe?g|webp|gif|bmp|avif)$/i;
+const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',bmp:'image/bmp',avif:'image/avif'};
+// "idle0001" -> animación "idle", orden 1
+function parseName(nm){
+  const m=/^(.*?)(\d+)$/.exec(nm);
+  if(!m)return {anim:nm,num:null};
+  return {anim:m[1].replace(/[\s._-]+$/,'')||'frame',num:parseInt(m[2],10)};
+}
+function regroup(touched){
+  const groups=new Map();
+  for(const f of state.frames){if(!groups.has(f.anim))groups.set(f.anim,[]);groups.get(f.anim).push(f);}
+  for(const [a,arr] of groups)if(touched.has(a))arr.sort((x,y)=>(x.num!=null&&y.num!=null&&x.num!==y.num)?x.num-y.num:x.id-y.id);
+  state.frames=[...groups.values()].flat();
+}
+async function readZip(file){
+  const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer);
+  let e=-1;
+  for(let i=buf.length-22;i>=Math.max(0,buf.length-65558);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break;}
+  if(e<0)throw new Error('zip');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out=[];
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),cs=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=new TextDecoder().decode(buf.subarray(p+46,p+46+nl));
+    p+=46+nl+el+cl;
+    if(name.endsWith('/')||/(^|\/)(__MACOSX\/|\.)/.test(name)||!IMG_RE.test(name))continue;
+    const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);
+    let data=buf.subarray(ds,ds+cs);
+    if(method===8){
+      const st=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      data=new Uint8Array(await new Response(st).arrayBuffer());
+    }else if(method!==0)continue;
+    const base=name.split('/').pop();
+    out.push(new File([data],base,{type:MIME[base.split('.').pop().toLowerCase()]||''}));
+  }
+  return out;
+}
+async function addFiles(files){
+  const list=[];
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)||/zip/.test(f.type)){try{list.push(...await readZip(f));}catch(e){toast(t('zipErr',{f:f.name}));}}
+    else if(IMG_RE.test(f.name)||f.type.startsWith('image/'))list.push(f);
+  }
+  list.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  const touched=new Set();
+  for(const f of list){
+    try{
+      const bms=await decodeFile(f);
+      const base=f.name.replace(/\.[^.]+$/,'');
+      bms.forEach((bm,i)=>{
+        const pn=bms.length>1?{anim:base.replace(/[\s._-]+$/,'')||'frame',num:i}:parseName(base);
+        state.frames.push({id:nextId++,bitmap:bm,w:bm.width,h:bm.height,thumb:makeThumb(bm),repeat:1,anim:pn.anim,num:pn.num,label:bms.length>1?pn.anim+String(i).padStart(4,'0'):base});
+        touched.add(pn.anim);
+      });
+    }catch(e){toast(t('decodeErr',{f:f.name}));}
+  }
+  regroup(touched);update();
+}
+
+// ---------- Secuencia ----------
+function buildSequence(){
+  const fs=state.frames;
+  const counts=computeCounts(fs.length,state.mode,state.autoKind,state.autoEach,state.autoFill,fs.map(f=>f.repeat));
+  const seq=[];fs.forEach((f,i)=>{for(let k=0;k<counts[i];k++)seq.push(f);});
+  return {seq,counts};
+}
+
+// ---------- Lista de frames ----------
+function renderFrames(){
+  const box=$('#frames');box.textContent='';
+  const {seq,counts}=buildSequence();
+  $('#count').textContent=state.frames.length?t('count',{n:state.frames.length,m:seq.length}):'';
+  const sizes=new Map();state.frames.forEach(f=>sizes.set(f.anim,(sizes.get(f.anim)||0)+1));
+  state.frames.forEach((f,i)=>{
+    if(i===0||state.frames[i-1].anim!==f.anim){
+      const gh=document.createElement('div');gh.className='gh';gh.textContent=f.anim+' · '+sizes.get(f.anim);box.appendChild(gh);
+    }
+    const c=document.createElement('div');c.className='card';
+    const th=document.createElement('div');th.className='th';const im=new Image();im.src=f.thumb;th.appendChild(im);c.appendChild(th);
+    const lb=document.createElement('div');lb.className='lb';lb.textContent=f.label;lb.title=f.label+' · '+f.w+'×'+f.h;c.appendChild(lb);
+    const mk=(txt,tip,fn,cls)=>{const b=document.createElement('button');b.className='btn sb '+(cls||'');b.textContent=txt;b.title=tip;b.onclick=fn;return b;};
+    const badge=document.createElement('div');badge.className='badge';badge.textContent='×'+counts[i];
+    const r1=document.createElement('div');r1.className='row';
+    if(state.mode==='manual'){
+      r1.append(mk('−',t('less'),()=>{if(f.repeat>1){f.repeat--;update();}}),badge,mk('+',t('dup'),()=>{if(f.repeat<99){f.repeat++;update();}},'green'));
+    }else r1.append(badge);
+    const r2=document.createElement('div');r2.className='row';
+    r2.append(mk('<',t('left'),()=>move(i,-1)),mk('>',t('right'),()=>move(i,1)),mk('X',t('del'),()=>{f.bitmap.close&&f.bitmap.close();state.frames.splice(i,1);update();},'red'));
+    c.append(r1,r2);box.appendChild(c);
+  });
+}
+function removeDuplicates(){
+  const seen=new Map(),keep=[];let removed=0;
+  const c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true});
+  for(const f of state.frames){
+    c.width=f.w;c.height=f.h;g.clearRect(0,0,f.w,f.h);g.drawImage(f.bitmap,0,0);
+    const d=g.getImageData(0,0,f.w,f.h).data;
+    let x=2166136261;for(let i=0;i<d.length;i++){x^=d[i];x=Math.imul(x,16777619);}
+    const key=f.anim+'|'+f.w+'x'+f.h+'|'+(x>>>0);
+    const list=seen.get(key)||[];
+    if(list.some(o=>{for(let i=0;i<d.length;i++)if(o[i]!==d[i])return false;return true;})){removed++;f.bitmap.close&&f.bitmap.close();continue;}
+    list.push(d);seen.set(key,list);keep.push(f);
+  }
+  state.frames=keep;update();
+  toast(removed?t('dedupDone',{n:removed}):t('dedupNone'));
+}
+function move(i,d){const j=i+d,a=state.frames;if(j<0||j>=a.length||a[j].anim!==a[i].anim)return;[a[i],a[j]]=[a[j],a[i]];update();}
+
+// ---------- Empaquetar y dibujar ----------
+function update(){renderFrames();schedulePack();}
+function schedulePack(){$('#status').textContent=t('working');clearTimeout(timer);timer=setTimeout(doPack,40);}
+function doPack(){
+  const {seq}=buildSequence();
+  $('#status').textContent='';$('#warn').textContent='';
+  if(!seq.length){layout=null;afterLayout();return;}
+  const pad=state.pad,items=[],seen=new Set(),entries=[];
+  const cnt=new Map();
+  seq.forEach((f,i)=>{
+    const key=state.share?'f'+f.id:'s'+i;
+    const c=(cnt.get(f.anim)??-1)+1;cnt.set(f.anim,c);
+    entries.push({key,f,fw:f.w,fh:f.h,anim:f.anim,name:f.anim+String(c).padStart(4,'0')});
+    if(!seen.has(key)){seen.add(key);items.push({key,f,w:f.w+pad,h:f.h+pad});}
+  });
+  let res=bestPack(items,state.maxSize,state.rot,state.pow2,pad);
+  if(!res&&state.maxSize<16384){res=bestPack(items,16384,state.rot,state.pow2,pad);if(res)$('#warn').textContent=t('tooBig',{s:state.maxSize});}
+  if(!res){layout=null;afterLayout();toast(t('tooBig',{s:16384}));return;}
+  atlasCv.width=res.W;atlasCv.height=res.H;
+  const g=atlasCv.getContext('2d');g.clearRect(0,0,res.W,res.H);g.imageSmoothingEnabled=false;
+  let used=0,rotN=0;
+  for(const it of items){
+    const p=res.place.get(it.key);used+=it.f.w*it.f.h;
+    if(!p.rot)g.drawImage(it.f.bitmap,p.x,p.y);
+    else{rotN++;g.save();g.translate(p.x+it.f.h,p.y);g.rotate(Math.PI/2);g.drawImage(it.f.bitmap,0,0);g.restore();}
+  }
+  layout={W:res.W,H:res.H,place:res.place,entries,used,rotN,regions:items.length};
+  afterLayout();
+}
+function afterLayout(){
+  buildAnimSel();
+  drawView();setupAnim();renderStats();
+}
+function drawView(){
+  const v=$('#view');
+  if(!layout){v.hidden=true;$('#noPrev').hidden=false;return;}
+  v.hidden=false;$('#noPrev').hidden=true;
+  v.width=layout.W;v.height=layout.H;
+  const g=v.getContext('2d');g.clearRect(0,0,v.width,v.height);g.drawImage(atlasCv,0,0);
+  if(state.outlines){
+    g.lineWidth=1;
+    layout.place.forEach(p=>{g.strokeStyle=p.rot?'#ff4d4d':'#4dff4d';g.strokeRect(p.x+.5,p.y+.5,Math.max(1,p.w-1),Math.max(1,p.h-1));});
+  }
+  fitView();
+}
+function fitView(){
+  const v=$('#view');if(!layout)return;
+  let z;
+  if(state.fit){
+    const aw=Math.max(120,$('#vw').clientWidth-20);
+    z=Math.min(aw/layout.W,480/layout.H);
+    z=z>=1?Math.min(Math.floor(z),16):Math.max(0.02,z);
+    $('#zoom').value=Math.min(800,Math.max(10,Math.round(z*100)));
+    $('#zv').textContent=Math.round(z*100)+'%';
+  }else{z=state.zoom/100;$('#zv').textContent=state.zoom+'%';}
+  v.style.width=Math.round(layout.W*z)+'px';v.style.height=Math.round(layout.H*z)+'px';
+}
+function renderStats(){
+  const el=$('#stats');el.textContent='';
+  if(!layout)return;
+  const rows=[[t('stSize'),layout.W+'×'+layout.H],[t('stUse'),(layout.used/(layout.W*layout.H)*100).toFixed(1)+'%'],
+    [t('stRegions'),layout.regions],[t('stRot'),layout.rotN],[t('stSeq'),layout.entries.length]];
+  for(const [k,v] of rows){const d=document.createElement('div');const b=document.createElement('b');b.textContent=k;d.append(b,String(v));el.appendChild(d);}
+}
+
+// ---------- Animación ----------
+function animList(){
+  const out=[];if(!layout)return out;
+  layout.entries.forEach((e,i)=>{if(!state.animSel||e.anim===state.animSel)out.push(i);});
+  return out;
+}
+function buildAnimSel(){
+  const s=$('#animSel');s.textContent='';
+  const names=layout?[...new Set(layout.entries.map(e=>e.anim))]:[];
+  if(!names.includes(state.animSel))state.animSel='';
+  const o0=document.createElement('option');o0.value='';o0.textContent=t('allAnims');s.appendChild(o0);
+  names.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;s.appendChild(o);});
+  s.value=state.animSel;s.hidden=names.length<2;
+  const l=animList();if(anim.idx>=l.length)anim.idx=0;
+}
+function setupAnim(){
+  const cv=$('#anim'),sc=$('#scrub'),l=animList();
+  if(!layout||!l.length){cv.width=cv.height=1;sc.max=0;$('#fname').textContent='';return;}
+  let mw=1,mh=1;for(const i of l){const e=layout.entries[i];mw=Math.max(mw,e.fw);mh=Math.max(mh,e.fh);}
+  cv.width=mw;cv.height=mh;
+  const aw=Math.max(120,$('#aw').clientWidth-20)||300;
+  const s=Math.max(1,Math.floor(Math.min(aw/mw,360/mh)));
+  cv.style.width=mw*s+'px';cv.style.height=mh*s+'px';
+  sc.max=l.length-1;
+  drawAnimFrame();
+}
+function drawAnimFrame(){
+  const l=animList();if(!l.length)return;
+  if(anim.idx>=l.length)anim.idx=0;
+  const cv=$('#anim'),g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.imageSmoothingEnabled=false;
+  const e=layout.entries[l[anim.idx]];
+  const p=layout.place.get(e.key),ox=(cv.width-e.fw)>>1,oy=(cv.height-e.fh)>>1;
+  if(!p.rot)g.drawImage(atlasCv,p.x,p.y,e.fw,e.fh,ox,oy,e.fw,e.fh);
+  else{g.save();g.translate(ox,oy+e.fh);g.rotate(-Math.PI/2);g.drawImage(atlasCv,p.x,p.y,e.fh,e.fw,0,0,e.fh,e.fw);g.restore();}
+  $('#scrub').value=anim.idx;updateFrameName();
+}
+function updateFrameName(){
+  const l=animList(),e=layout&&layout.entries[l[anim.idx]];
+  $('#fname').textContent=e?t('frameWord')+' '+(anim.idx+1)+'/'+l.length+' · '+e.name:'';
+}
+function updatePlayBtn(){const b=$('#playBtn');b.textContent=state.playing?t('pause'):t('play');}
+function tick(ts){
+  requestAnimationFrame(tick);
+  if(!layout||!state.playing||state.tab!=='anim'){anim.last=0;return;}
+  if(!anim.last)anim.last=ts;
+  anim.acc+=ts-anim.last;anim.last=ts;
+  const step=1000/state.fps;
+  if(anim.acc>=step){const n=Math.floor(anim.acc/step);anim.acc-=n*step;anim.idx=(anim.idx+n)%Math.max(1,animList().length);drawAnimFrame();}
+}
+
+// ---------- Exportar ----------
+const safe=s=>(s||'sprite').replace(/[^\p{L}\p{N} ._-]/gu,'_').trim()||'sprite';
+function blobToB64(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob);});}
+// En la app APK (Capacitor) las descargas normales no guardan: se usa el plugin de archivos.
+async function save(blob,name){
+  const cap=window.Capacitor,P=cap&&cap.Plugins;
+  if(cap&&cap.isNativePlatform&&cap.isNativePlatform()&&P&&P.Filesystem){
+    const data=await blobToB64(blob);
+    try{
+      await P.Filesystem.writeFile({path:'FrameSprite/'+name,data,directory:'DOCUMENTS',recursive:true});
+      return toast('Documents/FrameSprite/'+name);
+    }catch(e){
+      try{
+        const r=await P.Filesystem.writeFile({path:name,data,directory:'CACHE'});
+        if(P.Share){await P.Share.share({title:name,url:r.uri});return;}
+      }catch(e2){toast(String(e2.message||e2));return;}
+    }
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+}
+async function exportData(){
+  const type=state.imgFmt==='webp'?'image/webp':'image/png';
+  const blob=await new Promise(r=>atlasCv.toBlob(r,type,1));
+  const ext=blob.type==='image/webp'?'webp':'png',base=safe(state.name);
+  const img=base+'.'+ext;
+  const dataExt=state.dataFmt==='json'?'json':'xml';
+  const text=state.dataFmt==='json'?buildJSON(img,layout.entries,layout.place,layout.W,layout.H):buildXML(img,layout.entries,layout.place);
+  return {blob,img,dataName:base+'.'+dataExt,text,dataType:state.dataFmt==='json'?'application/json':'application/xml'};
+}
+const CRC=(()=>{const T=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0;}return T;})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function makeZip(files){
+  const enc=new TextEncoder(),parts=[],cent=[];let off=0;
+  const d=new Date(),time=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),date=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  for(const f of files){
+    const nm=enc.encode(f.name),data=f.data,crc=crc32(data);
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);
+    lh.setUint16(10,time,true);lh.setUint16(12,date,true);lh.setUint32(14,crc,true);lh.setUint32(18,data.length,true);
+    lh.setUint32(22,data.length,true);lh.setUint16(26,nm.length,true);lh.setUint16(28,0,true);
+    parts.push(new Uint8Array(lh.buffer),nm,data);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,0,true);
+    ch.setUint16(12,time,true);ch.setUint16(14,date,true);ch.setUint32(16,crc,true);ch.setUint32(20,data.length,true);ch.setUint32(24,data.length,true);
+    ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+    cent.push(new Uint8Array(ch.buffer),nm);
+    off+=30+nm.length+data.length;
+  }
+  let cs=0;cent.forEach(c=>cs+=c.length);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cent,new Uint8Array(end.buffer)],{type:'application/zip'});
+}
+
+// ---------- Eventos ----------
+function setMode(m){
+  state.mode=m;$('#mManual').classList.toggle('on',m==='manual');$('#mAuto').classList.toggle('on',m==='auto');
+  $('#manualBox').hidden=m!=='manual';$('#autoBox').hidden=m!=='auto';update();
+}
+function setTab(tb){
+  state.tab=tb;$('#tAtlas').classList.toggle('on',tb==='atlas');$('#tAnim').classList.toggle('on',tb==='anim');
+  $('#atlasTab').hidden=tb!=='atlas';$('#animTab').hidden=tb!=='anim';
+  if(tb==='atlas')fitView();else{setupAnim();}
+}
+function setBg(b){state.bg=b;for(const el of $$('.view')){el.classList.remove('bg-dark','bg-light','bg-green');if(b!=='checker')el.classList.add('bg-'+b);}}
+const num=(el,min,max,def)=>{let v=parseInt(el.value,10);if(isNaN(v))v=def;v=Math.min(max,Math.max(min,v));return v;};
+
+function init(){
+  lang=detectLang();
+
+
+  $('#optFiles').onclick=()=>$('#files').click();
+  $('#optFolder').onclick=()=>$('#folder').click();
+  $('#optZip').onclick=()=>$('#zipIn').click();
+  for(const id of ['files','folder','zipIn'])$('#'+id).onchange=e=>{addFiles(e.target.files);e.target.value='';};
+  window.addEventListener('dragover',e=>e.preventDefault());
+  window.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files);});
+  $('#dedupBtn').onclick=removeDuplicates;
+  $('#resetCopies').onclick=()=>{state.frames.forEach(f=>f.repeat=1);update();};
+  $('#clearBtn').onclick=()=>{state.frames.forEach(f=>f.bitmap.close&&f.bitmap.close());state.frames=[];update();};
+
+  $('#mManual').onclick=()=>setMode('manual');$('#mAuto').onclick=()=>setMode('auto');
+  $$('input[name=ak]').forEach(r=>r.onchange=()=>{state.autoKind=r.value;if(r.checked)update();});
+  $('#autoEach').oninput=e=>{state.autoEach=num(e.target,1,99,2);update();};
+  $('#autoFill').oninput=e=>{state.autoFill=num(e.target,1,3000,24);update();};
+
+  $('#sName').oninput=e=>{state.name=e.target.value;};
+  $('#sPad').oninput=e=>{state.pad=num(e.target,0,32,1);schedulePack();};
+  $('#sMax').onchange=e=>{state.maxSize=+e.target.value;schedulePack();};
+  $('#sRot').onchange=e=>{state.rot=e.target.value;schedulePack();};
+  $('#sData').onchange=e=>{state.dataFmt=e.target.value;};
+  $('#sImg').onchange=e=>{state.imgFmt=e.target.value;};
+  $('#sPow2').onchange=e=>{state.pow2=e.target.checked;schedulePack();};
+  $('#sShare').onchange=e=>{state.share=e.target.checked;schedulePack();};
+
+  $('#tAtlas').onclick=()=>setTab('atlas');$('#tAnim').onclick=()=>setTab('anim');
+  $('#bgSel').onchange=e=>setBg(e.target.value);
+  $('#zoom').oninput=e=>{state.fit=false;state.zoom=+e.target.value;fitView();};
+  $('#fitBtn').onclick=()=>{state.fit=true;fitView();};
+  $('#outl').onchange=e=>{state.outlines=e.target.checked;drawView();};
+  $('#playBtn').onclick=()=>{state.playing=!state.playing;anim.last=0;updatePlayBtn();};
+  $('#fps').oninput=e=>{state.fps=+e.target.value;$('#fpsv').textContent=state.fps;};
+  $('#animSel').onchange=e=>{state.animSel=e.target.value;anim.idx=0;setupAnim();};
+  $('#scrub').oninput=e=>{anim.idx=+e.target.value;state.playing=false;updatePlayBtn();drawAnimFrame();};
+  window.addEventListener('resize',()=>{if(state.fit)fitView();if(state.tab==='anim')setupAnim();});
+
+  $('#dlImg').onclick=async()=>{if(!layout)return toast(t('noFrames'));const d=await exportData();save(d.blob,d.img);};
+  $('#dlData').onclick=async()=>{if(!layout)return toast(t('noFrames'));const d=await exportData();save(new Blob([d.text],{type:d.dataType}),d.dataName);};
+  $('#dlZip').onclick=async()=>{
+    if(!layout)return toast(t('noFrames'));
+    const d=await exportData();
+    const zip=makeZip([{name:d.img,data:new Uint8Array(await d.blob.arrayBuffer())},{name:d.dataName,data:new TextEncoder().encode(d.text)}]);
+    save(zip,safe(state.name)+'.zip');
+  };
+
+  setMode('manual');setTab('atlas');setBg('checker');applyLang();update();
+  requestAnimationFrame(tick);
+}
+init();
+</script>
+</body>
+</html>
