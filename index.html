@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="fm-portada">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tools For Funky Maker</title>
+<link rel="icon" href="icono-sitio.png">
+<script src="comun.js"></script>
+<script src="guia.js"></script>
+<style>
+:root{--bg:#0c1224;--card:#141d38;--line:#2a3a6b;--ac:#4d9bff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font:15px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+main,#start{max-width:640px;margin:auto;padding:16px}
+header{text-align:center}
+header img{width:72px;height:72px}
+h1{font-size:22px;color:var(--ac);margin:8px 0}
+h2{font-size:18px;color:var(--ac);margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;margin:10px 0 4px}
+select,button,input{font:inherit;color:#fff;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+button{cursor:pointer}
+.row{display:flex;gap:8px}
+.row button[aria-pressed=true]{border:2px solid #fff}
+.tool{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin-top:8px;color:#fff;text-decoration:none}
+.tool img{width:60px;height:60px;border-radius:12px;background:#fff;object-fit:contain;flex:none}
+.tool b{display:block}.tool span{font-size:13px;opacity:.75}
+.hide{display:none!important}
+#warn{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+#warn div{background:var(--card);border:2px solid #ffcc33;border-radius:14px;padding:20px;text-align:center;max-width:340px}
+#count{font-size:56px;margin:8px 0}
+#fontNote{font-size:13px;opacity:.8}
+#hello{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;z-index:8}
+#hello img{width:140px;height:140px;animation:pop .7s ease-out}
+#hello h1{font-size:34px}
+#hello button{max-width:220px}
+@keyframes pop{from{transform:scale(.2) rotate(-90deg);opacity:0}70%{transform:scale(1.12)}to{transform:none;opacity:1}}
+.sum{margin-top:12px}.sum b,summary{color:var(--ac)}.sum p{margin:2px 0;font-size:14px}
+details{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px}
+summary{cursor:pointer;font-weight:bold}
+ol{margin:8px 0 0;padding-left:22px;font-size:14px}li{margin-bottom:4px}
+</style>
+</head>
+<body>
+<div id="hello" class="hide" role="dialog" aria-modal="true">
+  <img src="icono-sitio.png" alt="">
+  <h1 id="helloText"></h1>
+  <p>Tools For Funky Maker</p>
+  <button id="enter"></button>
+</div>
+
+<div id="start" class="hide">
+  <header><img src="icono-sitio.png" alt=""><h1>Tools For Funky Maker</h1></header>
+  <section id="langs"><h2>🌐 Idioma / Language</h2></section>
+</div>
+
+<main id="home" class="hide">
+  <header>
+    <img src="icono-sitio.png" alt="">
+    <h1 data-t="welcome"></h1>
+    <p data-t="intro"></p>
+  </header>
+
+  <section>
+    <h2 data-t="look"></h2>
+    <label data-t="lang"></label><select id="lang"></select>
+    <label data-t="color"></label>
+    <div class="row" id="colors">
+      <button data-c="rojo" style="background:#a3202f" data-t="red"></button>
+      <button data-c="azul" style="background:#1d4f9e" data-t="blue"></button>
+      <button data-c="verde" style="background:#1f7a37" data-t="green"></button>
+    </div>
+    <label data-t="font"></label>
+    <select id="font">
+      <option value="original" data-t="fOrig"></option>
+      <option value="minecraftia">Minecraftia</option>
+      <option value="milky">Milky</option>
+      <option value="monocraft">Monocraft (Minecraft)</option>
+      <option value="sistema" data-t="fSys"></option>
+      <option value="propia" data-t="fOwn"></option>
+    </select>
+    <div id="own" class="hide">
+      <label data-t="upload"></label><input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2">
+      <p id="fontNote" data-t="fontNote"></p>
+    </div>
+    <label data-t="size"></label>
+    <select id="size"><option value="90">90%</option><option value="100">100%</option><option value="115">115%</option><option value="130">130%</option></select>
+    <label data-t="sound"></label>
+    <select id="sound"><option value="none" data-t="sNone"></option><option value="click">Click</option></select>
+  </section>
+
+  <section>
+    <h2 data-t="tools"></h2>
+    <div id="list"></div>
+  </section>
+
+  <section>
+    <h2 id="sumTitle"></h2>
+    <div id="summaries"></div>
+  </section>
+
+  <section>
+    <button id="random" data-t="random"></button>
+  </section>
+
+  <section id="tutorial">
+    <h2 id="tutTitle"></h2>
+    <div id="tutorials"></div>
+  </section>
+</main>
+
+<div id="warn" class="hide"><div>
+  <h2 data-t="warnTitle"></h2>
+  <p data-t="warnText"></p>
+  <p id="count">10</p>
+  <button id="cancel" data-t="cancel"></button>
+</div></div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const LANGS=[['es-ES','Español (España)'],['es-419','Español (Latinoamérica)'],['en','English'],['pt','Português'],['zh','中文'],['ja','日本語'],['de','Deutsch']];
+const KEYS='welcome intro look lang color red blue green font fOrig fSys fOwn upload fontNote size sound sNone tools random warnTitle warnText cancel d1 d2 d3 d4 d5 n4 n5 big d6 d7'.split(' ');
+const TXT={
+'es-419':['¡Bienvenido a Tools For Funky Maker!','Aquí habrá varias herramientas que te ayudarán a hacer tus niveles de Funky Maker :)','Apariencia','Idioma','Color de la página','Rojo','Azul','Verde','Fuente','Original de cada página','Del sistema','Tu propia fuente','Elige tu archivo de fuente','Si cierras la página, tu fuente desaparecerá.','Tamaño del texto','Sonido','Sin sonido','Herramientas','🔊 Sonido random','⚠️ ¡Advertencia!','¡Baja el volumen antes de que llegue a 0!','Cancelar','Crea sprites desde fotogramas (PNG + XML/JSON)','Separa poses y exporta tiras, PNG, WEBP y GIF','Pon las cámaras de tu chart en tu nivel','Crea charts para Psych Engine desde .flp, .flm o .mid','Convierte videos y animaciones a GIF, WebP, APNG, WebM o MP4','Camera Maker','Generador de Chart','Esa fuente es muy grande: se usará solo en esta página.','Edita niveles .fmp: notas, eventos e importación de charts','Crea iconos de FNF con shaders: PNG, WebP y GIF'],
+'en':['Welcome to Tools For Funky Maker!','Here you will find tools to help you make your Funky Maker levels :)','Appearance','Language','Page color','Red','Blue','Green','Font','Original of each page','System','Your own font','Choose your font file','If you close the page, your font will disappear.','Text size','Sound','No sound','Tools','🔊 Random sound','⚠️ Warning!','Turn your volume down before it reaches 0!','Cancel','Build sprites from frames (PNG + XML/JSON)','Split poses and export strips, PNG, WEBP and GIF','Put your chart cameras into your level','Make Psych Engine charts from .flp, .flm or .mid','Turn videos and animations into GIF, WebP, APNG, WebM or MP4','Camera Maker','Chart Generator','That font is too big: it will only be used on this page.','Edit .fmp levels: notes, events and chart import','Make FNF icons with shaders: PNG, WebP and GIF'],
+'pt':['Bem-vindo ao Tools For Funky Maker!','Aqui haverá várias ferramentas para ajudar você a fazer suas fases do Funky Maker :)','Aparência','Idioma','Cor da página','Vermelho','Azul','Verde','Fonte','Original de cada página','Do sistema','Sua própria fonte','Escolha o arquivo da fonte','Se você fechar a página, sua fonte desaparecerá.','Tamanho do texto','Som','Sem som','Ferramentas','🔊 Som aleatório','⚠️ Atenção!','Abaixe o volume antes de chegar a 0!','Cancelar','Crie sprites a partir de frames (PNG + XML/JSON)','Separe poses e exporte tiras, PNG, WEBP e GIF','Coloque as câmeras do chart na sua fase','Crie charts para Psych Engine a partir de .flp, .flm ou .mid','Converte vídeos e animações em GIF, WebP, APNG, WebM ou MP4','Camera Maker','Gerador de Chart','Essa fonte é grande demais: será usada só nesta página.','Edite fases .fmp: notas, eventos e importação de charts','Crie ícones de FNF com shaders: PNG, WebP e GIF'],
+'zh':['欢迎使用 Tools For Funky Maker！','这里有多种工具，帮助你制作 Funky Maker 关卡 :)','外观','语言','页面颜色','红色','蓝色','绿色','字体','各页面原字体','系统字体','你自己的字体','选择字体文件','关闭页面后，你的字体会消失。','文字大小','声音','静音','工具','🔊 随机声音','⚠️ 警告！','请在倒数到 0 之前调低音量！','取消','用帧制作精灵图（PNG + XML/JSON）','拆分动作并导出条带、PNG、WEBP 和 GIF','把谱面的镜头放进你的关卡','用 .flp、.flm 或 .mid 生成 Psych Engine 谱面','把视频和动画转成 GIF、WebP、APNG、WebM 或 MP4','镜头制作器','谱面生成器','字体太大：只能在本页面使用。','编辑 .fmp 关卡：音符、事件和导入谱面','制作带着色器效果的 FNF 图标：PNG、WebP、GIF'],
+'ja':['Tools For Funky Makerへようこそ！','Funky Makerのレベル作りに役立つツールが集まっています :)','見た目','言語','ページの色','赤','青','緑','フォント','各ページの元のまま','システム','自分のフォント','フォントファイルを選ぶ','ページを閉じると、フォントは消えます。','文字の大きさ','サウンド','音なし','ツール','🔊 ランダムサウンド','⚠️ 注意！','0になる前に音量を下げてください！','キャンセル','フレームからスプライト作成（PNG + XML/JSON）','ポーズを分割してストリップ・PNG・WEBP・GIFに書き出し','譜面のカメラをレベルに入れる','.flp・.flm・.midからPsych Engineの譜面を作成','動画やアニメをGIF・WebP・APNG・WebM・MP4に変換','カメラメーカー','譜面ジェネレーター','フォントが大きすぎるため、このページだけで使います。','.fmpレベルを編集：ノーツ・イベント・譜面の読み込み','シェーダー付きのFNFアイコンを作成：PNG・WebP・GIF'],
+'de':['Willkommen bei Tools For Funky Maker!','Hier findest du Werkzeuge, die dir beim Bauen deiner Funky-Maker-Level helfen :)','Aussehen','Sprache','Seitenfarbe','Rot','Blau','Grün','Schriftart','Original jeder Seite','System','Eigene Schrift','Schriftdatei wählen','Wenn du die Seite schließt, verschwindet deine Schrift.','Textgröße','Ton','Kein Ton','Werkzeuge','🔊 Zufallssound','⚠️ Warnung!','Dreh die Lautstärke leiser, bevor 0 erreicht ist!','Abbrechen','Sprites aus Frames erstellen (PNG + XML/JSON)','Posen trennen und als Streifen, PNG, WEBP, GIF exportieren','Chart-Kameras ins Level übernehmen','Psych-Engine-Charts aus .flp, .flm oder .mid','Videos und Animationen in GIF, WebP, APNG, WebM oder MP4 umwandeln','Camera Maker','Chart-Generator','Diese Schrift ist zu groß: Sie gilt nur auf dieser Seite.','.fmp-Level bearbeiten: Noten, Events und Chart-Import','FNF-Icons mit Shadern erstellen: PNG, WebP und GIF']};
+TXT['es-ES']=TXT['es-419'].map(s=>s.replace('videos','vídeos').replace('Sonido random','Sonido aleatorio'));
+const t=k=>TXT[FM.lang][KEYS.indexOf(k)];
+
+const TOOLS=[['framesprite','framesprite.html','FrameSprite Creator','d1'],['spritemaker','spritemaker.html','SpriteMaker','d2'],['iconcreator','icon-creator.html','Icon Creator','d7'],['camaras','camaras.html','n4','d3'],['chart','chart.html','n5','d4'],['leveleditor','level-editor.html','Level Editor','d6'],['videos','videos.html','Colocar Videos a Funky Maker','d5']];
+
+function render(){
+  document.documentElement.lang=FM.lang;
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  $('list').replaceChildren(...TOOLS.map(([icon,href,name,desc])=>{
+    const a=document.createElement('a');a.className='tool';a.href=href;
+    const i=new Image();i.src=`icono-${icon}.png`;i.alt='';
+    const d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span');
+    b.textContent=name[0]==='n'&&name.length===2?t(name):name;s.textContent=t(desc);d.append(b,s);a.append(i,d);return a;
+  }));
+  renderGuide();
+  const color=FM.color||'azul';
+  document.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===color));
+}
+const make=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
+function renderGuide(){
+  const [hello,enter,sumTitle,tutTitle,tools]=GUIA[FM.lang];
+  $('helloText').textContent=hello;$('enter').textContent=enter;$('sumTitle').textContent=sumTitle;$('tutTitle').textContent=tutTitle;
+  const names=TOOLS.map(([id,,name])=>[id,name.length===2?t(name):name]);
+  $('summaries').replaceChildren(...names.map(([id,name])=>{
+    const d=make('div');d.className='sum';d.append(make('b',name),make('p',tools[id][0]));return d;
+  }));
+  $('tutorials').replaceChildren(...names.map(([id,name])=>{
+    const d=make('details'),ol=make('ol');ol.append(...tools[id].slice(1).map(p=>make('li',p)));d.append(make('summary',name),ol);return d;
+  }));
+}
+/* la bienvenida sale una vez por visita, no cada vez que se vuelve de una herramienta */
+function welcome(){
+  try{if(sessionStorage.getItem('fm-hello'))return}catch(e){}
+  $('hello').classList.remove('hide');
+}
+$('enter').onclick=()=>{$('hello').classList.add('hide');try{sessionStorage.setItem('fm-hello','1')}catch(e){}};
+function choose(l){FM.set('lang',l);$('lang').value=l;$('start').classList.add('hide');$('home').classList.remove('hide');render();welcome()}
+
+for(const [c,n] of LANGS){
+  $('lang').add(new Option(n,c));
+  const b=document.createElement('button');b.textContent=n;b.style.marginTop='8px';b.onclick=()=>choose(c);$('langs').append(b);
+}
+$('lang').onchange=e=>choose(e.target.value);
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{FM.set('color',b.dataset.c);render()});
+
+if(FM.font==='propia'&&!FM.hasFont())FM.set('font','original'); /* la fuente propia se borra al cerrar */
+for(const k of ['font','size','sound']){$(k).value=FM[k];$(k).onchange=e=>{FM.set(k,e.target.value);$('own').classList.toggle('hide',FM.font!=='propia')}}
+$('own').classList.toggle('hide',FM.font!=='propia');
+$('fontFile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>{
+    if(FM.saveFont(r.result))return FM.set('font','propia');
+    new FontFace('FMTemp',`url(${r.result})`).load().then(face=>{
+      document.fonts.add(face);const s=document.createElement('style');s.textContent="body,body *{font-family:FMTemp!important}";document.head.append(s);alert(t('big'));
+    });
+  };r.readAsDataURL(f);
+};
+
+/* sonido random: aviso de 10 segundos y luego suena */
+const broma=new Audio('broma.mp3');let timer;
+$('random').onclick=()=>{
+  let n=10;clearInterval(timer);broma.pause();$('count').textContent=n;$('warn').classList.remove('hide');
+  broma.muted=true;broma.play().then(()=>{broma.pause();broma.currentTime=0;broma.muted=false}).catch(()=>{broma.muted=false}); /* permiso de audio en celulares */
+  timer=setInterval(()=>{
+    $('count').textContent=--n;
+    if(n<=0){clearInterval(timer);$('warn').classList.add('hide');broma.currentTime=0;broma.muted=false;broma.play().catch(()=>{})}
+  },1000);
+};
+$('cancel').onclick=()=>{clearInterval(timer);broma.pause();$('warn').classList.add('hide')};
+
+if(TXT[FM.lang])choose(FM.lang);else $('start').classList.remove('hide');
+</script>
+</body>
+</html>

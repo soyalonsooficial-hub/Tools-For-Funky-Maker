@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script src="comun.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Icon Creator</title>
+<style>
+:root{--bg:#14101f;--card:#221b36;--line:#3d3160}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font:15px system-ui,sans-serif;padding:12px}
+main{max-width:640px;margin:auto}
+h1{text-align:center;color:#ffd23f;margin:8px 0;font-size:26px}
+section{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+h2{font-size:16px;margin:0 0 8px;color:#6ee7ff}
+label{display:block;margin:8px 0 4px}
+input[type=text],select{width:100%;padding:9px;border-radius:8px;border:1px solid #5a4a8a;background:var(--bg);color:#fff;font-size:15px}
+input[type=range],input[type=file]{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{margin:0;background:var(--bg);border:1px solid #5a4a8a;border-radius:8px;padding:8px 10px}
+.chips label.off{opacity:.35}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
+canvas{width:100%;max-width:220px;aspect-ratio:1;border-radius:10px;background:repeating-conic-gradient(#3a3350 0 25%,#2b2540 0 50%) 0/20px 20px}
+button{width:100%;padding:13px;border:0;border-radius:10px;font-weight:bold;font-size:16px;background:#ffd23f;color:#14101f;margin-top:8px}
+button.sec{background:#3d3160;color:#fff;font-size:14px;padding:9px}
+button:disabled{opacity:.4}
+small{color:#b7aed6}
+#msg{text-align:center;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Icon Creator</h1>
+
+<section>
+<h2>1. Tu icono</h2>
+<label>PNG del icono</label><input type="file" id="fPng" accept="image/png,image/webp">
+<label>XML o JSON (solo si tu icono es animado)</label><input type="file" id="fData" accept=".xml,.json,text/xml,application/json">
+<div id="selAnims" class="dos" hidden>
+  <div><label>Animación normal</label><select id="aN"></select></div>
+  <div><label>Animación al límite</label><select id="aL"></select></div>
+</div>
+<button class="sec" id="swap">Intercambiar normal ↔ límite</button>
+<div id="info"><small>Sube un PNG: se detectan los 2 iconos solos.</small></div>
+</section>
+
+<section>
+<h2>2. Vista previa</h2>
+<div class="dos">
+  <div><canvas id="c0" width="200" height="200"></canvas><br>Normal</div>
+  <div><canvas id="c1" width="200" height="200"></canvas><br>Al límite</div>
+</div>
+<label class="chk"><input type="checkbox" id="pix"> Pixel art (sin suavizado)</label>
+<div id="boxIconFps"><label>FPS del icono animado: <b id="vIf">24</b></label><input type="range" id="iconFps" min="1" max="50" value="24"></div>
+</section>
+
+<section>
+<h2>3. Shader</h2>
+<select id="shader">
+  <option value="none">Ninguno</option>
+  <optgroup label="Normales (quietos)">
+    <option value="gray">Blanco y negro</option><option value="invert">Invertir colores</option>
+    <option value="sepia">Sepia</option><option value="outline">Borde blanco</option>
+    <option value="glow">Brillo neón</option><option value="pixel">Pixelado</option>
+    <option value="red">Rojo peligro</option><option value="shadow">Silueta oscura</option>
+  </optgroup>
+  <optgroup label="Animados">
+    <option value="a_glitch">Distorsión / glitch</option><option value="a_wave">Ondas</option>
+    <option value="a_rainbow">Arcoíris</option><option value="a_pulse">Latido</option>
+    <option value="a_shake">Temblor</option><option value="a_flash">Parpadeo rojo</option>
+    <option value="a_chroma">Aberración RGB</option><option value="a_glow">Neón que respira</option>
+  </optgroup>
+</select>
+<div id="boxSh" hidden>
+  <label>Aplicar a</label><select id="target"><option value="both">Las 2 animaciones</option><option value="0">Solo la normal</option><option value="1">Solo al límite</option></select>
+  <label>Intensidad: <b id="vIn">50</b></label><input type="range" id="inten" min="5" max="100" value="50">
+</div>
+<div id="boxAn" hidden>
+  <label>FPS del shader: <b id="vSf">24</b></label><input type="range" id="shFps" min="4" max="50" value="24">
+  <label>Duración del bucle: <b id="vDu">1</b> s</label><input type="range" id="dur" min="0.25" max="4" step="0.25" value="1">
+</div>
+</section>
+
+<section>
+<h2>4. Descargar</h2>
+<label>Nombre</label><input type="text" id="nombre" value="mi-icono">
+<label>Tamaños</label>
+<div class="chips">
+  <label><input type="checkbox" class="size" value="150" checked> Pequeño 150×150</label>
+  <label><input type="checkbox" class="size" value="200"> Normal 200×200</label>
+  <label><input type="checkbox" class="size" value="400"> Grande 400×400</label>
+</div>
+<label>Formato</label>
+<div class="chips">
+  <label><input type="checkbox" id="fmtPng" checked> PNG</label>
+  <label id="lWebp"><input type="checkbox" id="fmtWebp"> WebP animado</label>
+  <label id="lGif"><input type="checkbox" id="fmtGif"> GIF animado</label>
+</div>
+<div id="boxData" hidden><label>Datos del PNG animado</label><select id="dataFmt"><option value="xml">XML (Sparrow, el de FNF)</option><option value="json">JSON</option></select></div>
+<div><small id="hint"></small></div>
+<button id="go" disabled>Descargar ZIP</button>
+<div id="msg"></div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let img=null, data=null, anims=null, groups=null, swapped=false, baseW=1, baseH=1, busy=false;
+const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const isAnimShader=()=>$('shader').value.startsWith('a_');
+const isAnimIcon=()=>!!anims&&anims.some(a=>a.length>1);
+const isAnimated=()=>isAnimShader()||isAnimIcon();
+
+/* ---------- carga y detección ---------- */
+$('fPng').onchange=async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const im=new Image(); im.src=URL.createObjectURL(f);
+  try{await im.decode()}catch{return info('No pude abrir esa imagen.')}
+  img=im; data=null; groups=null; $('fData').value=''; swapped=false;
+  $('nombre').value=f.name.replace(/\.[^.]+$/,'').replace(/^icon-/i,'')||'mi-icono';
+  detectStatic();
+};
+$('fData').onchange=async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  if(!img){e.target.value='';return info('Primero sube el PNG.')}
+  try{
+    const t=(await f.text()).replace(/^\uFEFF/,'').trim();
+    const list=t.startsWith('<')?parseXML(t):parseJSON(t);
+    if(!list.length)throw 0;
+    groups=new Map();
+    for(const fr of list){
+      const k=fr.name.replace(/\.png$/i,'').replace(/[\s_\-]*\d+$/,'')||fr.name;
+      if(!groups.has(k))groups.set(k,[]);
+      groups.get(k).push(fr);
+    }
+    for(const g of groups.values())g.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+    const keys=[...groups.keys()];
+    const lose=keys.find(k=>/los|lose|dead|limit|low|hurt|danger|derrot|perd/i.test(k));
+    const norm=keys.find(k=>k!==lose&&/normal|neutral|idle|default/i.test(k))||keys.find(k=>k!==lose&&!/win/i.test(k))||keys[0];
+    for(const [id,val] of [['aN',norm],['aL',lose||keys.find(k=>k!==norm)||norm]]){
+      $(id).replaceChildren(...keys.map(k=>new Option(`${k} (${groups.get(k).length})`,k)));
+      $(id).value=val;
+    }
+    data=true; swapped=false; fromGroups();
+  }catch{e.target.value='';info('No pude leer ese XML/JSON.')}
+};
+$('aN').onchange=$('aL').onchange=()=>fromGroups();
+$('swap').onclick=()=>{if(!anims)return;anims.reverse();swapped=!swapped;ui()};
+
+function parseXML(t){
+  const d=new DOMParser().parseFromString(t,'text/xml');
+  return [...d.getElementsByTagName('SubTexture')].map(s=>{
+    const n=(a,def=0)=>s.hasAttribute(a)?+s.getAttribute(a):def;
+    const w=n('width'),h=n('height'),rot=s.getAttribute('rotated')==='true';
+    return {name:s.getAttribute('name')||'',x:n('x'),y:n('y'),w,h,rot,
+      fx:n('frameX'),fy:n('frameY'),fw:n('frameWidth',rot?h:w),fh:n('frameHeight',rot?w:h)};
+  });
+}
+function parseJSON(t){
+  const j=JSON.parse(t), fr=j.frames;
+  const arr=Array.isArray(fr)?fr.map(f=>[f.filename||f.name,f]):Object.entries(fr);
+  return arr.map(([name,f])=>{
+    const r=f.frame||f, w=r.w??r.width, h=r.h??r.height, rot=!!f.rotated;
+    const s=f.spriteSourceSize||{x:0,y:0}, o=f.sourceSize||{w,h};
+    /* en JSON, w y h vienen sin rotar */
+    return {name:String(name),x:r.x,y:r.y,w:rot?h:w,h:rot?w:h,rot,fx:-s.x,fy:-s.y,fw:o.w,fh:o.h};
+  });
+}
+function cut(f){ // recorta un cuadro del atlas
+  const c=cv(f.fw,f.fh), g=c.getContext('2d');
+  g.translate(-f.fx,-f.fy);
+  if(f.rot){g.translate(0,f.w);g.rotate(-Math.PI/2)}
+  g.drawImage(img,f.x,f.y,f.w,f.h,0,0,f.w,f.h);
+  return c;
+}
+function fromGroups(){
+  anims=[$('aN').value,$('aL').value].map(k=>groups.get(k).map(cut));
+  swapped=false; setup('Detectado por XML/JSON: '+anims.map(a=>a.length+' cuadro(s)').join(' y '));
+}
+function detectStatic(){
+  const W=img.naturalWidth,H=img.naturalHeight;
+  const c=cv(W,H),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);
+  let parts, how;
+  const r=W/H;
+  if(Math.abs(r-2)<.06||Math.abs(r-3)<.09){
+    const n=Math.round(r),w=W/n;
+    parts=[[0,w],[w,w]]; how=n===3?'3 cuadros (se ignora el de victoria)':'2 cuadros iguales';
+  }else{
+    const d=g.getImageData(0,0,W,H).data, runs=[];
+    let start=-1;
+    for(let x=0;x<=W;x++){
+      let used=false;
+      if(x<W)for(let y=0;y<H;y++)if(d[(y*W+x)*4+3]>8){used=true;break}
+      if(used&&start<0)start=x;
+      if(!used&&start>=0){runs.push([start,x]);start=-1}
+    }
+    // une las partes separadas por el hueco más grande
+    let best=-1,gap=0;
+    for(let i=1;i<runs.length;i++){const s=runs[i][0]-runs[i-1][1];if(s>gap){gap=s;best=i}}
+    if(best>0){
+      parts=[[runs[0][0],runs[best-1][1]-runs[0][0]],[runs[best][0],runs.at(-1)[1]-runs[best][0]]];
+      how='separados por el espacio transparente';
+    }else{parts=[[0,W/2],[W/2,W/2]];how='partido por la mitad (revisa la vista previa)'}
+  }
+  const mw=Math.round(Math.max(parts[0][1],parts[1][1]));
+  anims=parts.map(([x,w])=>{const f=cv(mw,H);f.getContext('2d').drawImage(c,x,0,w,H,(mw-w)/2,0,w,H);return [f]});
+  setup(`PNG ${W}×${H}: ${how}.`);
+}
+function setup(text){
+  const all=anims.flat();
+  baseW=Math.max(...all.map(c=>c.width));baseH=Math.max(...all.map(c=>c.height));
+  $('selAnims').hidden=!data; info(text); $('go').disabled=false; dirty=true; ui();
+}
+function info(t){$('info').innerHTML='';const s=document.createElement('small');s.textContent=t;$('info').append(s)}
+
+/* ---------- interfaz ---------- */
+function ui(){
+  const sh=$('shader').value, an=isAnimated();
+  $('boxSh').hidden=sh==='none'; $('boxAn').hidden=!isAnimShader();
+  $('boxIconFps').hidden=!isAnimIcon();
+  for(const [l,i] of [['lWebp','fmtWebp'],['lGif','fmtGif']]){
+    $(i).disabled=!an; $(l).classList.toggle('off',!an); if(!an)$(i).checked=false;
+  }
+  if(!an)$('fmtPng').checked=true;
+  $('boxData').hidden=!(an&&$('fmtPng').checked);
+  $('hint').textContent=an?'Es animado: puedes elegir PNG (hoja + XML/JSON), WebP y GIF.':'Es una imagen quieta: solo PNG. WebP y GIF se activan con un shader animado o un icono animado.';
+  $('vIf').textContent=$('iconFps').value;$('vSf').textContent=$('shFps').value;
+  $('vDu').textContent=$('dur').value;$('vIn').textContent=$('inten').value;
+}
+document.addEventListener('input',e=>{if(e.target.type!=='file')ui()});
+document.addEventListener('change',e=>{if(e.target.type!=='file')ui()});
+
+/* ---------- shaders ---------- */
+function timing(){
+  if(isAnimShader()){const fps=+$('shFps').value;return {fps,n:Math.max(2,Math.round(fps*$('dur').value))}}
+  const fps=+$('iconFps').value;
+  return {fps,n:anims?Math.max(...anims.map(a=>a.length)):1};
+}
+const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
+function render(ai,i,size){
+  const {fps,n}=timing(), a=anims[ai];
+  let idx;
+  if(isAnimShader())idx=Math.floor(i/fps*$('iconFps').value)%a.length;
+  else idx=i%a.length;
+  const src=a[idx], c=cv(size,size), g=c.getContext('2d',{willReadFrequently:true});
+  g.imageSmoothingEnabled=!$('pix').checked; g.imageSmoothingQuality='high';
+  const k=Math.min(size/baseW,size/baseH), w=src.width*k, h=src.height*k;
+  g.drawImage(src,(size-w)/2,(size-h)/2,w,h);
+  const t=$('target').value, sh=$('shader').value;
+  return (sh==='none'||(t!=='both'&&+t!==ai))?c:effect(c,sh,(i%n)/n,$('inten').value/100);
+}
+function silhouette(c,color){
+  const s=cv(c.width,c.height),g=s.getContext('2d');g.drawImage(c,0,0);
+  g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,s.width,s.height);return s;
+}
+function effect(c,sh,p,I){
+  const S=c.width, u=S/150, TAU=Math.PI*2, o=cv(S,S), g=o.getContext('2d',{willReadFrequently:true});
+  if(sh==='outline'){
+    const s=silhouette(c,'#fff'), r=(1+5*I)*u;
+    for(let a=0;a<24;a++)g.drawImage(s,Math.cos(a/24*TAU)*r,Math.sin(a/24*TAU)*r);
+    g.drawImage(c,0,0);return o;
+  }
+  if(sh==='glow'||sh==='a_glow'){
+    const m=sh==='glow'?1:.5-.5*Math.cos(p*TAU);
+    const hue=sh==='glow'?'#00eaff':`hsl(${300-110*m},100%,60%)`;
+    g.shadowColor=hue;g.shadowBlur=(4+18*I)*u*(.25+.75*m);
+    g.drawImage(c,0,0);g.drawImage(c,0,0);g.shadowBlur=0;g.drawImage(c,0,0);return o;
+  }
+  if(sh==='pixel'){
+    const n=Math.max(12,Math.round(100-80*I)),s=cv(n,n),sg=s.getContext('2d');
+    sg.drawImage(c,0,0,n,n);g.imageSmoothingEnabled=false;g.drawImage(s,0,0,S,S);return o;
+  }
+  if(sh==='a_pulse'){
+    const k=1+.18*I*Math.pow(Math.max(0,Math.sin(p*TAU*2)),2)*(p<.5?1:.6);
+    g.translate(S/2,S/2);g.scale(k,k);g.drawImage(c,-S/2,-S/2);return o;
+  }
+  if(sh==='a_shake'){
+    const f=Math.floor(p*timing().n), a=10*I*u;
+    g.drawImage(c,(hash(f)-.5)*a,(hash(f+50)-.5)*a);return o;
+  }
+  const src=c.getContext('2d').getImageData(0,0,S,S), d=src.data, out=g.createImageData(S,S), q=out.data;
+  const step=Math.floor(p*12);
+  const chroma=Math.round(sh==='a_chroma'?Math.sin(p*TAU)*9*I*u:0);
+  const hr=Math.cos(p*TAU), hs=Math.sin(p*TAU);
+  for(let y=0;y<S;y++){
+    let dx=0,split=chroma;
+    if(sh==='a_wave')dx=Math.round(Math.sin(y/S*TAU*3+p*TAU)*8*I*u);
+    if(sh==='a_glitch'){
+      const band=Math.floor(y/((5+9*hash(step))*u));
+      const hit=hash(band*13+step*7)<.3*I+.08;
+      dx=Math.round(Math.sin(y/(9*u)+p*TAU*2)*2*I*u+(hit?(hash(band+step*31)-.5)*44*I*u:0));
+      split=Math.round((2+(hit?8:0))*I*u);
+    }
+    for(let x=0;x<S;x++){
+      const j=(y*S+x)*4, sx=x-dx;
+      const at=xx=>xx>=0&&xx<S?(y*S+xx)*4:-1;
+      let r=0,gr=0,b=0,al=0;
+      const m=at(sx);
+      if(m>=0){r=d[m];gr=d[m+1];b=d[m+2];al=d[m+3]}
+      if(split){
+        const L=at(sx-split),R=at(sx+split);
+        const la=L>=0?d[L+3]:0, ra=R>=0?d[R+3]:0;
+        r=la?d[L]:0; b=ra?d[R+2]:0;
+        if(!al)gr=0;
+        al=Math.max(al,la,ra);
+      }
+      const lum=.299*r+.587*gr+.114*b;
+      let nr=r,ng=gr,nb=b;
+      if(sh==='gray'){nr=r+(lum-r)*Math.min(1,I*2);ng=gr+(lum-gr)*Math.min(1,I*2);nb=b+(lum-b)*Math.min(1,I*2)}
+      else if(sh==='invert'){nr=r+(255-2*r)*I;ng=gr+(255-2*gr)*I;nb=b+(255-2*b)*I;if(I>=.5){nr=255-r;ng=255-gr;nb=255-b}}
+      else if(sh==='sepia'){nr=r+(lum*1.2+20-r)*I;ng=gr+(lum*.95+8-gr)*I;nb=b+(lum*.65-b)*I}
+      else if(sh==='red'){nr=r+(255-r)*I*.6;ng=gr*(1-I*.8);nb=b*(1-I*.8)}
+      else if(sh==='shadow'){nr=r*(1-I);ng=gr*(1-I);nb=b*(1-I)}
+      else if(sh==='a_flash'){const f=(.5-.5*Math.cos(p*TAU))*(.3+.7*I);nr=r+(255-r)*f;ng=gr*(1-f);nb=b*(1-f)}
+      else if(sh==='a_rainbow'){
+        const mm=Math.min(1,I*1.6);
+        const rr=(.299+.701*hr+.168*hs)*r+(.587-.587*hr+.330*hs)*gr+(.114-.114*hr-.497*hs)*b;
+        const rg=(.299-.299*hr-.328*hs)*r+(.587+.413*hr+.035*hs)*gr+(.114-.114*hr+.292*hs)*b;
+        const rb=(.299-.3*hr+1.25*hs)*r+(.587-.588*hr-1.05*hs)*gr+(.114+.886*hr-.203*hs)*b;
+        nr=r+(rr-r)*mm;ng=gr+(rg-gr)*mm;nb=b+(rb-b)*mm;
+      }
+      q[j]=nr;q[j+1]=ng;q[j+2]=nb;q[j+3]=al;
+    }
+  }
+  g.putImageData(out,0,0);return o;
+}
+
+/* ---------- vista previa ---------- */
+let t0=performance.now(),last='';
+function loop(now){
+  if(anims&&!busy){
+    const {fps,n}=timing(), i=Math.floor((now-t0)/1000*fps)%n;
+    const key=[i,n,$('shader').value,$('inten').value,$('target').value,$('pix').checked,anims[0][0]===anims[1][0]].join();
+    if(key!==last||dirty){
+      last=key;dirty=false;
+      for(const ai of [0,1]){const g=$('c'+ai).getContext('2d');g.clearRect(0,0,200,200);g.drawImage(render(ai,i,200),0,0)}
+    }
+  }
+  requestAnimationFrame(loop);
+}
+let dirty=true;
+['click','change','input'].forEach(e=>document.addEventListener(e,()=>dirty=true));
+requestAnimationFrame(loop);
+
+/* ---------- codificadores ---------- */
+const enc=new TextEncoder();
+const join=a=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+const le=(v,n)=>Uint8Array.from({length:n},(_,i)=>(v>>>(8*i))&255);
+const blobBytes=async(c,type,q)=>{
+  const b=await new Promise(r=>c.toBlob(r,type,q));
+  if(!b||b.type!==type)throw new Error(type==='image/webp'?'Este navegador no puede crear WebP. Usa Chrome, o elige PNG/GIF.':'No se pudo crear la imagen.');
+  return new Uint8Array(await b.arrayBuffer());
+};
+async function webp(frames,fps){
+  const size=frames[0].width, chunk=(id,d)=>join([enc.encode(id),le(d.length,4),d,new Uint8Array(d.length&1)]);
+  const body=[chunk('VP8X',join([le(0x12,4),le(size-1,3),le(size-1,3)])),chunk('ANIM',join([le(0,4),le(0,2)]))];
+  for(let i=0;i<frames.length;i++){
+    const f=await blobBytes(frames[i],'image/webp',.95), parts=[];
+    for(let p=12;p+8<=f.length;){
+      const id=String.fromCharCode(...f.slice(p,p+4)), len=new DataView(f.buffer).getUint32(p+4,true), end=p+8+len+(len&1);
+      if(['ALPH','VP8 ','VP8L'].includes(id))parts.push(f.slice(p,end));
+      p=end;
+    }
+    const ms=Math.round((i+1)*1000/fps)-Math.round(i*1000/fps);
+    body.push(chunk('ANMF',join([le(0,3),le(0,3),le(size-1,3),le(size-1,3),le(ms,3),Uint8Array.of(3),...parts])));
+  }
+  const all=join(body);
+  return join([enc.encode('RIFF'),le(all.length+4,4),enc.encode('WEBP'),all]);
+}
+function palette(d){
+  const hist=new Map();
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]<128)continue;
+    const k=(d[i]<<16)|(d[i+1]<<8)|d[i+2];hist.set(k,(hist.get(k)||0)+1);
+  }
+  const cols=[...hist].map(([k,n])=>[k>>16,(k>>8)&255,k&255,n]);
+  if(cols.length<=255)return cols;
+  const stat=b=>{let best=0,ch=0;for(let c=0;c<3;c++){let lo=255,hi=0;for(const x of b){if(x[c]<lo)lo=x[c];if(x[c]>hi)hi=x[c]}if(hi-lo>best){best=hi-lo;ch=c}}return {b,ch,score:best*Math.sqrt(b.reduce((s,x)=>s+x[3],0))}};
+  const boxes=[stat(cols)];
+  while(boxes.length<255){
+    let m=0;for(let i=1;i<boxes.length;i++)if(boxes[i].score>boxes[m].score)m=i;
+    const {b,ch,score}=boxes[m];if(!score)break;
+    b.sort((x,y)=>x[ch]-y[ch]);
+    const half=b.reduce((s,x)=>s+x[3],0)/2;let acc=0,cutAt=0;
+    while(cutAt<b.length-1&&acc<half)acc+=b[cutAt++][3];
+    cutAt=Math.max(1,cutAt);
+    boxes.splice(m,1,stat(b.slice(0,cutAt)),stat(b.slice(cutAt)));
+  }
+  return boxes.map(({b})=>{let n=0,s=[0,0,0];for(const x of b){n+=x[3];for(let c=0;c<3;c++)s[c]+=x[c]*x[3]}return s.map(v=>Math.round(v/n))});
+}
+function lzw(px){
+  const out=[];let buf=0,bits=0,size=9,next=258,dict=new Map();
+  const emit=c=>{buf|=c<<bits;bits+=size;while(bits>=8){out.push(buf&255);buf>>>=8;bits-=8}};
+  emit(256);let cur=px[0];
+  for(let i=1;i<px.length;i++){
+    const key=(cur<<8)|px[i], f=dict.get(key);
+    if(f!==undefined){cur=f;continue}
+    emit(cur);
+    if(next<4096){dict.set(key,next);if(next===(1<<size)&&size<12)size++;next++}
+    else{emit(256);dict=new Map();size=9;next=258}
+    cur=px[i];
+  }
+  emit(cur);emit(257);if(bits)out.push(buf&255);
+  const blocks=[];
+  for(let i=0;i<out.length;i+=255){const s=out.slice(i,i+255);blocks.push(s.length,...s)}
+  blocks.push(0);return Uint8Array.from(blocks);
+}
+async function gif(frames,fps){
+  const S=frames[0].width;
+  const parts=[enc.encode('GIF89a'),le(S,2),le(S,2),Uint8Array.of(0,0,0),Uint8Array.of(0x21,0xff,11),enc.encode('NETSCAPE2.0'),Uint8Array.of(3,1,0,0,0)];
+  for(let f=0;f<frames.length;f++){
+    const d=frames[f].getContext('2d').getImageData(0,0,S,S).data, pal=palette(d), px=new Uint8Array(S*S), cache=new Map();
+    for(let i=0;i<px.length;i++){
+      const j=i*4;if(d[j+3]<128){px[i]=255;continue}
+      const k=(d[j]<<16)|(d[j+1]<<8)|d[j+2];let v=cache.get(k);
+      if(v===undefined){let best=1e9;v=0;for(let p=0;p<pal.length;p++){const r=pal[p][0]-d[j],g=pal[p][1]-d[j+1],b=pal[p][2]-d[j+2],e=r*r+g*g+b*b;if(e<best){best=e;v=p}}cache.set(k,v)}
+      px[i]=v;
+    }
+    const table=new Uint8Array(768);pal.forEach((c,i)=>table.set(c.slice(0,3),i*3));
+    const delay=Math.round((f+1)*100/fps)-Math.round(f*100/fps);
+    parts.push(Uint8Array.of(0x21,0xf9,4,0x09),le(delay,2),Uint8Array.of(255,0),Uint8Array.of(0x2c),le(0,4),le(S,2),le(S,2),Uint8Array.of(0x87),table,Uint8Array.of(8),lzw(px));
+    await new Promise(r=>setTimeout(r));
+  }
+  parts.push(Uint8Array.of(0x3b));return join(parts);
+}
+const crcT=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+function zip(files){
+  const local=[],central=[];let off=0;
+  for(const [name,data] of files){
+    let c=~0;for(const b of data)c=crcT[(c^b)&255]^(c>>>8);c=~c>>>0;
+    const nm=enc.encode(name), meta=join([le(20,2),le(0x800,2),le(0,2),le(0,2),le(0x21,2),le(c,4),le(data.length,4),le(data.length,4),le(nm.length,2),le(0,2)]);
+    const h=join([le(0x04034b50,4),meta,nm]);local.push(h,data);
+    central.push(join([le(0x02014b50,4),le(20,2),meta,le(0,2),le(0,2),le(0,2),le(0,4),le(off,4),nm]));
+    off+=h.length+data.length;
+  }
+  const cd=join(central);
+  return new Blob([...local,cd,join([le(0x06054b50,4),le(0,4),le(files.length,2),le(files.length,2),le(cd.length,4),le(off,4),le(0,2)])],{type:'application/zip'});
+}
+function atlas(frames,fps,base,anim){
+  const S=frames[0].width, cols=Math.ceil(Math.sqrt(frames.length)), rows=Math.ceil(frames.length/cols);
+  const sheet=cv(cols*S,rows*S),g=sheet.getContext('2d');
+  const list=frames.map((f,i)=>{const x=(i%cols)*S,y=Math.floor(i/cols)*S;g.drawImage(f,x,y);return {name:anim+String(i).padStart(4,'0'),x,y}});
+  const esc=s=>s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const text=$('dataFmt').value==='xml'
+    ?`<?xml version="1.0" encoding="utf-8"?>\n<TextureAtlas imagePath="${esc(base)}.png">\n`+list.map(f=>`  <SubTexture name="${f.name}" x="${f.x}" y="${f.y}" width="${S}" height="${S}" frameX="0" frameY="0" frameWidth="${S}" frameHeight="${S}"/>`).join('\n')+'\n</TextureAtlas>\n'
+    :JSON.stringify({frames:Object.fromEntries(list.map(f=>[f.name,{frame:{x:f.x,y:f.y,w:S,h:S},rotated:false,trimmed:false,spriteSourceSize:{x:0,y:0,w:S,h:S},sourceSize:{w:S,h:S},duration:Math.round(1000/fps)}])),meta:{image:base+'.png',size:{w:sheet.width,h:sheet.height},frameRate:fps,scale:'1'}},null,2);
+  return {sheet,text};
+}
+
+/* ---------- descarga ---------- */
+$('go').onclick=async()=>{
+  const sizes=[...document.querySelectorAll('.size:checked')].map(e=>+e.value);
+  const P=$('fmtPng').checked,W=$('fmtWebp').checked,G=$('fmtGif').checked;
+  if(!sizes.length)return $('msg').textContent='Elige al menos un tamaño.';
+  if(!P&&!W&&!G)return $('msg').textContent='Elige al menos un formato.';
+  const name=$('nombre').value.trim().replace(/[\\/:*?"<>|]+/g,'_').replace(/^\.+/,'')||'mi-icono';
+  busy=true;$('go').disabled=true;
+  try{
+    const files=[], an=isAnimated(), {fps,n}=timing();
+    for(const size of sizes)for(const ai of [0,1]){
+      $('msg').textContent=`Creando ${size}×${size} ${ai?'al límite':'normal'}…`;
+      await new Promise(r=>setTimeout(r,20));
+      const anim=ai?'limite':'normal', base=`${name}-${anim}${sizes.length>1?'-'+size:''}`, path=`${name}/${base}`;
+      // sin shader animado, cada animación conserva su número de cuadros
+      const count=!an?1:isAnimShader()?n:anims[ai].length;
+      const frames=Array.from({length:count},(_,i)=>render(ai,i,size));
+      if(P){
+        if(an){
+          if(Math.ceil(Math.sqrt(count))*size>8192)throw new Error('La hoja PNG sería demasiado grande: baja los FPS o la duración.');
+          const a=atlas(frames,fps,base,anim);
+          files.push([path+'.png',await blobBytes(a.sheet,'image/png')],[`${path}.${$('dataFmt').value}`,enc.encode(a.text)]);
+        }else files.push([path+'.png',await blobBytes(frames[0],'image/png')]);
+      }
+      if(W)files.push([path+'.webp',await webp(frames,fps)]);
+      if(G)files.push([path+'.gif',await gif(frames,fps)]);
+    }
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(zip(files));a.download=name+'.zip';document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    $('msg').textContent=`Listo: ${name}.zip (${files.length} archivos)`;
+  }catch(e){$('msg').textContent=e.message}
+  busy=false;$('go').disabled=false;dirty=true;
+};
+ui();
+</script>
+</body>
+</html>
