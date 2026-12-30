@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="comun.js"></script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLP / FLM → Chart Psych Engine</title>
+<style>
+:root{--bg:#15121f;--card:#211c31;--line:#3a3355;--tx:#eee9fb;--mut:#a89fc4;--ac:#b48cff;--l:#c24b99;--d:#00c8ff;--u:#12fa05;--r:#f9393f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:6px 0 12px}h2{font-size:16px;margin:0 0 8px;color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mut);min-width:0}
+input,select,button{font:inherit;color:var(--tx);background:#161225;border:1px solid var(--line);border-radius:8px;padding:8px;width:100%;min-width:0}
+input[type=checkbox]{width:auto}
+button{background:var(--ac);color:#1a1030;font-weight:700;border:0;cursor:pointer}
+button.sec{background:#342d50;color:var(--tx)}
+button:disabled{opacity:.4}
+.row{display:flex;gap:8px;margin-top:8px}
+.ch{display:grid;grid-template-columns:1fr 140px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.ch small{display:block;color:var(--mut)}.ch b{word-break:break-word}
+#msg{white-space:pre-wrap;color:var(--mut);font-size:13px;margin-top:8px}
+#msg.err{color:#ff8a8a}
+canvas{width:100%;height:420px;background:#0d0b16;border-radius:8px;display:block;touch-action:none}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>FLP / FLM → Chart de FNF (Psych Engine)</h1>
+
+<section class="card">
+<h2>1. Proyecto</h2>
+<label>Archivo .flp, .flm o .mid<input type="file" id="proj"></label>
+<div class="grid" style="margin-top:8px">
+<label>Voces del jugador (opcional)<input type="file" id="aBF" accept="audio/*,.ogg"></label>
+<label>Voces del oponente o juntas<input type="file" id="aDad" accept="audio/*,.ogg"></label>
+<label>Instrumental (vista previa)<input type="file" id="aInst" accept="audio/*,.ogg"></label>
+<label>Chart de ejemplo .json (copia personajes)<input type="file" id="ref" accept=".json"></label>
+</div>
+<div class="row">
+<button class="sec" id="anBF" disabled>Sacar notas de voz jugador</button>
+<button class="sec" id="anDad" disabled>Sacar notas de voz oponente</button>
+</div>
+<div id="msg">Carga un proyecto. Si las voces son audio (no notas), cárgalas y pulsa "Sacar notas".</div>
+</section>
+
+<section class="card hide" id="secCh">
+<h2>2. Instrumentos y vocales</h2>
+<div id="chs"></div>
+</section>
+
+<section class="card">
+<h2>3. Ajustes</h2>
+<div class="grid">
+<label>Nombre de la canción<input id="song" value="Mi Cancion"></label>
+<label>BPM<input id="bpm" type="number" value="120" step="any"></label>
+<label>Offset (ms)<input id="offset" type="number" value="0"></label>
+<label>Scroll speed<input id="speed" type="number" value="2.4" step="0.1"></label>
+<label>Dificultad<select id="diff"><option value="easy">Fácil</option><option value="">Normal</option><option value="hard" selected>Difícil</option><option value="orig">Todas las notas</option></select></label>
+<label>Direcciones según el tono<select id="mode"><option value="range">Grave ← ↓ ↑ → agudo</option><option value="contour">Sube / baja la melodía</option><option value="key">Por nota musical</option></select></label>
+<label>Ajustar a rejilla<select id="quant"><option value="0">No ajustar</option><option value="0.25" selected>1/16</option><option value="0.16666667">1/24 (tresillos)</option><option value="0.125">1/32</option><option value="0.5">1/8</option></select></label>
+<label>Nota larga desde (steps)<input id="hold" type="number" value="2" step="0.5" min="1"></label>
+<label>Alternar turnos cada (secciones)<input id="turn" type="number" value="4" min="1"></label>
+<label>Zoom de cámara<select id="zoom"><option value="drum">Con el bombo / canal de cámara</option><option value="4">Cada 4 beats</option><option value="0">Sin zoom</option></select></label>
+<label>player1 (BF)<input id="p1" value="bf"></label>
+<label>player2 (oponente)<input id="p2" value="dad"></label>
+<label>gfVersion<input id="gf" value="gf"></label>
+<label>stage<input id="stage" value="stage"></label>
+</div>
+</section>
+
+<section class="card">
+<h2>4. Chart</h2>
+<canvas id="cv"></canvas>
+<input type="range" id="seek" min="0" max="1000" value="0">
+<div class="row"><button class="sec" id="play" disabled>▶ Probar</button><button id="dl" disabled>Descargar JSON</button><button class="sec" id="copy" disabled>Copiar</button></div>
+<div id="stats" style="margin-top:8px;color:var(--mut);font-size:13px"></div>
+</section>
+</main>
+
+<script id="core">
+"use strict";
+/* ===== Lectores ===== */
+const latin = (u,a,n)=>String.fromCharCode(...u.subarray(a,a+n));
+const utf8 = u=>{const z=u.indexOf(0);return new TextDecoder().decode(z<0?u:u.subarray(0,z))};
+const dv = u=>new DataView(u.buffer,u.byteOffset,u.byteLength);
+
+function parseFLP(u){
+  if(latin(u,0,4)!=="FLhd") throw Error("No es un .flp válido.");
+  const d=dv(u), ppq=d.getUint16(12,true)||96;
+  let p=8+d.getUint32(4,true);
+  if(latin(u,p,4)!=="FLdt") throw Error("El .flp no tiene bloque de datos.");
+  const end=Math.min(u.length,p+8+d.getUint32(p+4,true)); p+=8;
+  let bpm=0, oldBpm=120, ver=0, ch=null, pat=null, arr=0, title="", num=4;
+  const chans=new Map(), pats=new Map(), lists=new Map();
+  const C=i=>chans.get(i)||chans.set(i,{id:i,name:"",sample:"",plugin:""}).get(i);
+  const P=i=>pats.get(i)||pats.set(i,{notes:[],len:0,name:""}).get(i);
+  const text=b=>{const s=new TextDecoder(ver>=11.5?"utf-16le":"windows-1252").decode(b);return s.replace(/\0+$/,"")};
+  while(p<end){
+    const id=u[p++]; let len;
+    if(id<64)len=1; else if(id<128)len=2; else if(id<192)len=4;
+    else{len=0;let sh=0,b;do{b=u[p++];len+=(b&127)*2**sh;sh+=7}while(b&128&&p<end)}
+    if(p+len>end)break;
+    const b=u.subarray(p,p+len), v=dv(b); p+=len;
+    if(id===199) ver=parseFloat(latin(b,0,b.length))||0;
+    else if(id===156) bpm=v.getUint32(0,true)/1000;
+    else if(id===66) oldBpm=v.getUint16(0,true);
+    else if(id===17) num=b[0]||4;
+    else if(id===194) title=text(b);
+    else if(id===64) ch=C(v.getUint16(0,true));
+    else if(id===65) pat=v.getUint16(0,true);
+    else if(id===99) arr=v.getUint16(0,true);
+    else if(id===192&&ch) ch.name=ch.name||text(b);
+    else if(id===203&&ch) ch.name=text(b)||ch.name;
+    else if(id===201&&ch) ch.plugin=text(b);
+    else if(id===196&&ch) ch.sample=text(b);
+    else if(id===193&&pat!=null) P(pat).name=text(b);
+    else if(id===164&&pat!=null) P(pat).len=v.getUint32(0,true);
+    else if(id===224&&pat!=null){
+      for(let o=0;o+24<=len;o+=24) P(pat).notes.push({pos:v.getUint32(o,true),ch:v.getUint16(o+6,true),len:v.getUint32(o+8,true),key:v.getUint16(o+12,true)});
+    }else if(id===233){
+      // el tamaño de cada clip cambia según la versión de FL: se detecta
+      let size=0;
+      for(let s=32;s<=120&&!size;s+=4){ if(len%s)continue; let ok=true; for(let o=0;o<len;o+=s) if(v.getUint16(o+4,true)!==20480){ok=false;break} if(ok)size=s }
+      if(!size)continue;
+      const items=[];
+      for(let o=0;o<len;o+=size){
+        const item=v.getUint16(o+6,true);
+        if(item<=20480 || v.getUint16(o+18,true)&0x2000) continue; // audio/automatización o silenciado
+        items.push({pos:v.getUint32(o,true),pat:item-20480,len:v.getUint32(o+8,true),off:Math.max(0,v.getInt32(o+24,true))});
+      }
+      lists.set(arr,items);
+    }
+  }
+  bpm=bpm||oldBpm;
+  let items=[...lists.values()].sort((a,b)=>b.length-a.length)[0]||[];
+  let warn="";
+  const bar=ppq*num;
+  if(!items.length){ // sin playlist: patrones uno tras otro
+    let t=0;
+    for(const [i,pt] of [...pats].sort((a,b)=>a[0]-b[0])){ if(!pt.notes.length)continue;
+      const l=Math.ceil(Math.max(...pt.notes.map(n=>n.pos+n.len),1)/bar)*bar; items.push({pos:t,pat:i,len:l,off:0}); t+=l }
+    warn="La playlist no tiene patrones: se pusieron uno detrás de otro.";
+  }
+  const out=new Map();
+  for(const it of items){
+    const pt=pats.get(it.pat); if(!pt||!pt.notes.length)continue;
+    const loop=pt.len||Math.ceil(Math.max(...pt.notes.map(n=>n.pos+Math.max(n.len,1)))/bar)*bar;
+    for(let base=-(it.off%loop); base<it.len; base+=loop) for(const n of pt.notes){
+      const rel=base+n.pos; if(rel<0||rel>=it.len)continue;
+      if(!out.has(n.ch))out.set(n.ch,[]);
+      out.get(n.ch).push({b:(it.pos+rel)/ppq,l:n.len/ppq,p:n.key});
+    }
+  }
+  const channels=[...out].sort((a,b)=>a[0]-b[0]).map(([i,notes])=>{const c=C(i);
+    return {name:c.name||c.sample.split(/[\\/]/).pop()||c.plugin||"Canal "+(i+1),notes}});
+  return {bpm,title,channels,warn};
+}
+
+function chunks(u,from=0){
+  const r=[]; let p=from; const d=dv(u);
+  while(p+8<=u.length){ const id=latin(u,p,4), n=Math.min(d.getUint32(p+4,true),u.length-p-8); r.push({id,b:u.subarray(p+8,p+8+n)}); p+=8+n }
+  return r;
+}
+function parseFLM(u){
+  if(latin(u,0,4)!=="10LF") throw Error("Este .flm no tiene el formato de FL Studio Mobile 3 o posterior. Expórtalo como MIDI desde la app y carga el .mid.");
+  let bpm=120,title=""; const racks=[], chnls=[];
+  for(const c of chunks(u,4)){
+    if(c.id==="HEAD"&&c.b.length>=272){ title=utf8(c.b.subarray(8,264)); bpm=dv(c.b).getFloat64(264,true) }
+    else if(c.id==="RACK") racks.push({kind:dv(c.b).getUint32(0,true),kids:chunks(c.b,8)});
+    else if(c.id==="CHNL") chnls.push(chunks(c.b,8));
+  }
+  racks.sort((a,b)=>a.kind-b.kind);
+  const channels=[];
+  chnls.forEach((kids,ci)=>{
+    let name="", pads={}, padIdx=0;
+    const hh=kids.find(k=>k.id==="CHHD");
+    if(hh&&hh.b.length>=1040){
+      const d=dv(hh.b); let p=1084; const names=[];
+      for(let i=0;i<3&&p+4<=hh.b.length;i++){const n=d.getUint32(p,true); if(p+4+n>hh.b.length)break; names.push(utf8(hh.b.subarray(p+4,p+4+n))); p+=4+n}
+      name=names[2]||names[1]||names[0]||utf8(hh.b.subarray(0,1024));
+    }
+    const rs=racks[ci]&&racks[ci].kids.find(k=>k.id==="RSMP");
+    if(rs) for(const s of chunks(rs.b,8)) if(s.id==="SMPl"||s.id==="SMPL"){
+      const m=chunks(s.b,4).find(k=>k.id==="MAIN"); if(m&&m.b.length>=524) pads[dv(m.b).getFloat64(4,true)]=utf8(m.b.subarray(12,524));
+    }
+    const melodic=[], drums=new Map();
+    for(const lane of kids.filter(k=>k.id==="TRKH")){
+      const parts=chunks(lane.b), desc=parts.find(k=>k.id==="DESc"); if(!desc)continue;
+      const kind=desc.b[0]; if(kind!==0&&kind!==3)continue; // solo notas y batería
+      for(const clip of parts.filter(k=>k.id==="CLIP")){
+        const start=dv(clip.b).getUint32(0,true)/128, cp=chunks(clip.b,8);
+        const h=cp.find(k=>k.id==="CLHd"), ev=cp.find(k=>k.id==="EVN2"||k.id==="EVNT");
+        if(!h||!ev)continue;
+        const hd=dv(h.b), f=o=>h.b.length>=o+8?hd.getFloat64(o,true):0;
+        const loop=f(8), off=f(16), vis=f(0)>0?f(0):(f(28)||loop);
+        if(!(loop*128>=1)||(h.b.length>36&&h.b[36]))continue;
+        const e=dv(ev.b); let p=0, size=20;
+        if(ev.id==="EVN2"){ if(ev.b.length<2)continue; size=e.getUint16(0,true); p=2 }
+        if(size<14)continue;
+        for(;p+size<=ev.b.length;p+=size){
+          const rel=((((e.getUint32(p,true)/128-off)%loop)+loop)%loop), len=e.getFloat64(p+4,true), key=e.getInt16(p+12,true);
+          for(let t=rel;t<vis-1e-6;t+=loop){
+            const n={b:start+t,l:len,p:key};
+            if(kind===3){ if(!drums.has(key))drums.set(key,[]); n.p=36+key; drums.get(key).push(n) } else melodic.push(n);
+          }
+        }
+      }
+    }
+    if(melodic.length) channels.push({name:name||"Canal "+ci,notes:melodic});
+    for(const [pad,notes] of drums) channels.push({name:(name||"Batería")+" · "+(pads[pad]||"pad "+(pad+1)),notes,drum:true});
+  });
+  return {bpm,title,channels,warn:""};
+}
+
+function parseMIDI(u){
+  if(latin(u,0,4)!=="MThd") throw Error("No es un MIDI válido.");
+  const d=dv(u), div=d.getUint16(12);
+  if(div&0x8000) throw Error("Este MIDI usa tiempo SMPTE, no compatible.");
+  const tempos=[], channels=[]; let p=8+d.getUint32(4), title="";
+  while(p+8<=u.length){
+    const isTrk=latin(u,p,4)==="MTrk", end=Math.min(u.length,p+8+d.getUint32(p+4)); p+=8;
+    if(!isTrk){p=end;continue}
+    let t=0,st=0,name=""; const open={}, by=new Map();
+    const vlq=()=>{let v=0,b;do{b=u[p++];v=v*128+(b&127)}while(b&128&&p<end);return v};
+    while(p<end){
+      t+=vlq(); if(u[p]&128)st=u[p++];
+      if(st===255){const type=u[p++],n=vlq(); const b=u.subarray(p,p+n); p+=n;
+        if(type===3)name=utf8(b); if(type===81&&n===3)tempos.push({b:t/div,bpm:6e7/(b[0]*65536+b[1]*256+b[2])}); continue}
+      if(st===240||st===247){const n=vlq();p+=n;continue}
+      const hi=st&240, c=st&15, a=u[p++], val=(hi===192||hi===208)?0:u[p++];
+      if(hi===144&&val){(open[c+":"+a]=open[c+":"+a]||[]).push(t)}
+      else if(hi===128||hi===144){const s=open[c+":"+a]&&open[c+":"+a].shift(); if(s!=null){if(!by.has(c))by.set(c,[]); by.get(c).push({b:s/div,l:(t-s)/div,p:a})}}
+    }
+    for(const [c,notes] of by) channels.push({name:(name||"Pista")+(by.size>1||!name?" · canal "+(c+1):""),notes,drum:c===9});
+    if(!title)title=name;
+    p=end;
+  }
+  tempos.sort((a,b)=>a.b-b.b);
+  return {bpm:tempos.length?tempos[0].bpm:120,title,channels,tempos,warn:""};
+}
+
+/* ===== Notas desde audio de voz ===== */
+function detectNotes(x,sr,progress){
+  const W=512, H=128, fr=[]; let peak=0;
+  for(let i=0;i+W*2<x.length;i+=H){let s=0;for(let j=0;j<W;j++)s+=x[i+j]*x[i+j]; const r=Math.sqrt(s/W); fr.push(r); if(r>peak)peak=r}
+  const th=Math.max(peak*0.08,0.008), minL=Math.floor(sr/900), maxL=Math.ceil(sr/75);
+  const pitch=i=>{const o=i*H; const diff=new Float32Array(maxL+1); let sum=0,best=0,bv=1e9;
+    for(let L=1;L<=maxL;L++){let s=0;for(let j=0;j<W;j+=2){const e=x[o+j]-x[o+j+L];s+=e*e} sum+=s; diff[L]=sum?s*L/sum:1}
+    for(let L=minL;L<maxL;L++){ if(diff[L]<0.15){while(L+1<maxL&&diff[L+1]<diff[L])L++; best=L;break} if(diff[L]<bv){bv=diff[L];best=L} }
+    return best?69+12*Math.log2(sr/best/440):0};
+  const notes=[]; let cur=null;
+  const close=i=>{ if(!cur)return; const ms=cur.i*H/sr*1000, l=(i-cur.i)*H/sr*1000; if(l>=55){const s=cur.ps.sort((a,b)=>a-b); notes.push({ms,lms:l,p:Math.round(s[s.length>>1]||60)})} cur=null };
+  for(let i=0;i<fr.length;i++){
+    if(fr[i]<th*(cur?0.6:1)){close(i);continue}
+    const onset=cur&&i-cur.i>8&&fr[i]>fr[i-3]*1.8&&fr[i]>th*1.5;
+    const p=(i%2===0||!cur)?pitch(i):0;
+    let change=false;
+    if(cur&&p&&cur.ps.length>3){const m=cur.ps.slice(-5).sort((a,b)=>a-b)[2]??p; if(Math.abs(p-m)>1.3){ if(++cur.dev>=3)change=true } else cur.dev=0}
+    if(onset||change){close(i)}
+    if(!cur)cur={i,ps:[],dev:0};
+    if(p&&!cur.dev)cur.ps.push(p);
+    if(progress&&i%2000===0)progress(i/fr.length);
+  }
+  close(fr.length);
+  return notes;
+}
+
+/* ===== Generador de chart ===== */
+const DIFF={easy:{gap:1,chord:1},"":{gap:0.5,chord:1},hard:{gap:0.25,chord:2},orig:{gap:0,chord:4}};
+function buildChart(channels,o){
+  const beat=60000/o.bpm, D=DIFF[o.diff];
+  // con cambios de tempo (MIDI) se integra; si el usuario cambia el BPM se ignoran
+  const tm=o.tempos&&o.tempos.length>1&&Math.abs(o.tempos[0].bpm-o.bpm)<0.01?o.tempos:null;
+  const toMs=b=>{ if(!tm)return b*beat; let ms=0,last=0,bpm=tm[0].bpm; for(const t of tm){if(t.b>=b)break; ms+=(t.b-last)*60000/bpm;last=t.b;bpm=t.bpm} return ms+(b-last)*60000/bpm };
+  const toBeat=ms=>{ if(!tm)return ms/beat; let acc=0,last=0,bpm=tm[0].bpm; for(const t of tm){const s=(t.b-last)*60000/bpm; if(acc+s>=ms)break; acc+=s;last=t.b;bpm=t.bpm} return last+(ms-acc)*bpm/60000 };
+  const q=o.quant, snap=b=>q?Math.round(b/q)*q:b;
+  let all=[], cam=[];
+  for(const c of channels){
+    if(c.role==="off")continue;
+    const list=c.notes.map(n=>n.ms!=null?{b:toBeat(n.ms),l:toBeat(n.ms+n.lms)-toBeat(n.ms),p:n.p}:n);
+    if(c.role==="cam"){cam.push(...list.map(n=>snap(n.b)));continue}
+    for(const n of list){
+      const b=snap(n.b); let side=c.role, type="";
+      if(side==="alt") side=Math.floor(b/4/o.turn+1e-6)%2?"bf":"dad";
+      if(side==="gf"){side="dad";type="GF Sing"}
+      all.push({b,l:n.l,p:n.p,side,type});
+    }
+  }
+  all.sort((a,b)=>a.b-b.b||b.p-a.p);
+  // dificultad: separación mínima y tamaño de acordes, por lado
+  const out=[];
+  for(const side of ["dad","bf"]){
+    const groups=[];
+    for(const n of all.filter(n=>n.side===side)){
+      const g=groups[groups.length-1];
+      if(g&&Math.abs(g.b-n.b)<0.02){ if(!g.n.some(m=>m.p===n.p))g.n.push(n) }
+      else if(!g||n.b-g.b>=D.gap-0.01) groups.push({b:n.b,n:[n]});
+    }
+    let prevLane=1, prevP=null, prevB=-9, busy=[0,0,0,0];
+    groups.forEach((g,gi)=>{
+      // ventana de 8 beats alrededor para medir grave/agudo
+      const win=[]; for(let i=gi;i>=0&&g.b-groups[i].b<=4;i--)win.push(groups[i].n[0].p); for(let i=gi+1;i<groups.length&&groups[i].b-g.b<=4;i++)win.push(groups[i].n[0].p);
+      const uniq=[...new Set(win)].sort((a,b)=>a-b);
+      g.n.slice(0,D.chord).forEach((n,k)=>{
+        let lane;
+        if(o.mode==="key") lane=((n.p%12)/3)|0;
+        else if(o.mode==="contour") lane=prevP==null?1:n.p>prevP?Math.min(3,prevLane+(n.p-prevP>4?2:1)):n.p<prevP?Math.max(0,prevLane-(prevP-n.p>4?2:1)):prevLane;
+        else lane=uniq.length<2?prevLane:uniq.length<=4?uniq.indexOf(n.p)+((4-uniq.length)>>1):Math.floor(uniq.indexOf(n.p)*4/uniq.length);
+        // evitar repetir la misma flecha muy rápido con tonos distintos
+        if(k===0&&lane===prevLane&&n.p!==prevP&&n.b-prevB<0.3) lane=(lane+(n.p>prevP?1:3))%4;
+        lane=Math.max(0,Math.min(3,lane));
+        let tries=0; while(busy[lane]>n.b+0.01&&tries++<4) lane=(lane+1)%4;
+        if(busy[lane]>n.b+0.01)return;
+        const steps=n.l*4, sus=steps>=o.hold-0.05?Math.max(0,toMs(n.b+n.l-0.25)-toMs(n.b)):0;
+        busy[lane]=n.b+Math.max(sus?n.l:0,0.01);
+        if(k===0){prevLane=lane;prevP=n.p;prevB=n.b}
+        out.push({b:n.b,side,lane,sus,type:n.type});
+      });
+    });
+  }
+  out.sort((a,b)=>a.b-b.b);
+  const r=v=>Math.round(v*1000)/1000, time=b=>r(Math.max(0,toMs(b)+o.offset));
+  const total=out.length?Math.floor(out[out.length-1].b/4+1e-6)+1:1;
+  const secs=[]; let must=false, curBpm=o.bpm;
+  for(let s=0,i=0;s<total;s++){
+    const here=[]; while(i<out.length&&out[i].b<(s+1)*4-1e-6)here.push(out[i++]);
+    const bf=here.filter(n=>n.side==="bf").length; if(here.length)must=bf>here.length-bf;
+    let bpm=o.bpm; if(tm)for(const t of tm)if(t.b<=s*4+1e-6)bpm=t.bpm;
+    secs.push({sectionNotes:here.map(n=>{const lane=(n.side==="bf")===must?n.lane:n.lane+4; const a=[time(n.b),lane,r(n.sus)]; if(n.type)a.push(n.type); return a}),
+      sectionBeats:4,lengthInSteps:16,typeOfSection:0,mustHitSection:must,gfSection:false,altAnim:false,changeBPM:Math.abs(bpm-curBpm)>0.001,bpm:r(bpm)});
+    curBpm=bpm;
+  }
+  let zooms=[];
+  if(o.zoom==="drum"){let last=-9; for(const b of cam.sort((a,b)=>a-b)) if(b-last>=0.99){zooms.push(b);last=b}}
+  else if(+o.zoom) for(let b=0;b<total*4;b+=+o.zoom)zooms.push(b);
+  const events=zooms.map(b=>[time(b),[["Add Camera Zoom","",""]]]);
+  const chart={song:{song:o.song,notes:secs,events,bpm:r(o.bpm),needsVoices:true,speed:o.speed,player1:o.p1,player2:o.p2,gfVersion:o.gf,stage:o.stage,validScore:true}};
+  return {chart,view:out.map(n=>({t:time(n.b),lane:n.lane,side:n.side,sus:n.sus,type:n.type})),zooms:events.length};
+}
+
+function guessRoles(channels){
+  const has=(c,re)=>re.test(c.name.toLowerCase());
+  for(const c of channels){
+    c.role = has(c,/\bgf\b|girlfriend/) ? "gf"
+      : has(c,/(^|[^a-z])(bf|boyfriend|player|jugador|p1)([^a-z]|$)/) ? "bf"
+      : has(c,/(^|[^a-z])(dad|opp\w*|oponente|enemy|rival|p2)([^a-z]|$)/) ? "dad"
+      : has(c,/kick|bombo/) ? "cam"
+      : has(c,/vocal|voice|voz|voces|chop|lyric/) ? "alt" : "off";
+  }
+  if(!channels.some(c=>["bf","dad","alt","gf"].includes(c.role))){
+    const mel=channels.filter(c=>c.role==="off"&&!c.drum&&!/drum|snare|hat|clap|perc|crash|bass|bajo|808|pad|fx|cymbal|tom/i.test(c.name)).sort((a,b)=>b.notes.length-a.notes.length);
+    const pick=mel[0]||channels.filter(c=>c.role==="off").sort((a,b)=>b.notes.length-a.notes.length)[0];
+    if(pick)pick.role="alt";
+  }
+}
+</script>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let channels=[], tempos=null, result=null;
+const audio={}, buffers={};
+const msg=(t,err)=>{$("msg").textContent=t;$("msg").className=err?"err":""};
+
+$("proj").onchange=async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  try{
+    const u=new Uint8Array(await f.arrayBuffer()), m=latin(u,0,4);
+    if(m.startsWith("PK")) throw Error("Es un ZIP: descomprímelo y carga el .flp o .flm de dentro.");
+    const pr=m==="FLhd"?parseFLP(u):m==="10LF"?parseFLM(u):m==="MThd"?parseMIDI(u):/\.flm$/i.test(f.name)?parseFLM(u):(()=>{throw Error("Formato no reconocido. Usa .flp, .flm o .mid.")})();
+    guessRoles(pr.channels);
+    channels=[...pr.channels,...channels.filter(c=>c.audio)];
+    tempos=pr.tempos||null;
+    $("bpm").value=+pr.bpm.toFixed(3);
+    $("song").value=pr.title&&!/^(pista|track)/i.test(pr.title)?pr.title:f.name.replace(/\.[^.]+$/,"");
+    msg(`${f.name}: ${pr.bpm.toFixed(2)} BPM, ${pr.channels.length} instrumentos con notas. ${pr.warn}${pr.channels.length?"":"\nNo hay notas en el proyecto (¿todo es audio?). Carga las voces abajo y pulsa \"Sacar notas\"."}`);
+    drawChannels(); build();
+  }catch(err){msg(err.message,true)}
+};
+
+const NOTE=["Do","Do#","Re","Re#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"];
+function drawChannels(){
+  $("secCh").classList.toggle("hide",!channels.length);
+  $("chs").textContent="";
+  for(const c of channels){
+    const row=document.createElement("div"); row.className="ch";
+    const info=document.createElement("div"), b=document.createElement("b"), s=document.createElement("small");
+    let lo=999,hi=0; for(const n of c.notes){lo=Math.min(lo,n.p);hi=Math.max(hi,n.p)}
+    b.textContent=c.name; s.textContent=c.notes.length+" notas"+(c.notes.length?` · ${NOTE[lo%12]}${(lo/12|0)} a ${NOTE[hi%12]}${(hi/12|0)}`:"");
+    info.append(b,s);
+    const sel=document.createElement("select");
+    for(const [v,t] of [["off","Ignorar"],["dad","Oponente"],["bf","Jugador (BF)"],["alt","Alternar turnos"],["gf","GF Sing"],["cam","Zoom cámara"]]) sel.add(new Option(t,v));
+    sel.value=c.role; sel.onchange=()=>{c.role=sel.value;build()};
+    row.append(info,sel); $("chs").append(row);
+  }
+}
+
+function build(){
+  stop();
+  const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)?v:d};
+  const bpm=num("bpm",120); 
+  result=buildChart(channels,{bpm:bpm>0?bpm:120,tempos,offset:num("offset",0),speed:num("speed",2.4),diff:$("diff").value,mode:$("mode").value,quant:num("quant",0),hold:num("hold",2),turn:Math.max(1,num("turn",4)),zoom:$("zoom").value,song:$("song").value,p1:$("p1").value,p2:$("p2").value,gf:$("gf").value,stage:$("stage").value});
+  const v=result.view, ok=v.length>0;
+  $("dl").disabled=$("copy").disabled=$("play").disabled=!ok;
+  $("stats").textContent=ok?`${v.length} notas (oponente ${v.filter(n=>n.side==="dad").length}, jugador ${v.filter(n=>n.side==="bf").length}) · ${v.filter(n=>n.sus).length} largas · ${result.chart.song.notes.length} secciones · ${result.zooms} zooms`:"Sin notas: asigna al menos un instrumento a Oponente, Jugador o Alternar.";
+  draw(+$("seek").value/1000*duration());
+}
+for(const id of ["song","bpm","offset","speed","diff","mode","quant","hold","turn","zoom","p1","p2","gf","stage"]) $(id).onchange=build;
+
+$("ref").onchange=async e=>{
+  try{const j=JSON.parse((await e.target.files[0].text()).replace(/\0+\s*$/,"")), s=j.song||j;
+    for(const [id,k] of [["p1","player1"],["p2","player2"],["gf","gfVersion"],["stage","stage"],["speed","speed"]]) if(s[k]!=null)$(id).value=s[k];
+    msg("Copiados personajes, escenario y velocidad del ejemplo."); build();
+  }catch{msg("Ese JSON no se pudo leer.",true)}
+};
+
+for(const [input,key,btn] of [["aBF","bf","anBF"],["aDad","dad","anDad"],["aInst","inst",null]]){
+  $(input).onchange=e=>{
+    stop(); const f=e.target.files[0];
+    if(audio[key])URL.revokeObjectURL(audio[key].src);
+    delete audio[key]; delete buffers[key];
+    if(f){audio[key]=new Audio(URL.createObjectURL(f));buffers[key]=f}
+    if(btn)$(btn).disabled=!f;
+  };
+}
+async function analyze(key,btn,label){
+  $(btn).disabled=true;
+  try{
+    msg("Analizando "+label+"… puede tardar unos segundos.");
+    await new Promise(r=>setTimeout(r,60));
+    const AC=window.AudioContext||window.webkitAudioContext, ac=new AC();
+    const buf=await ac.decodeAudioData(await buffers[key].arrayBuffer()); ac.close();
+    const sr=11025, off=new OfflineAudioContext(1,Math.ceil(buf.duration*sr),sr), src=off.createBufferSource();
+    src.buffer=buf; src.connect(off.destination); src.start();
+    const x=(await off.startRendering()).getChannelData(0);
+    const notes=detectNotes(x,sr);
+    channels=channels.filter(c=>c.audio!==key);
+    const other=key==="bf"?"dad":"bf";
+    const role=key==="bf"?"bf":buffers[other]?"dad":"alt";
+    channels.push({name:"Audio: "+label,notes,role,audio:key});
+    // las notas de voz real mandan sobre la melodía elegida automáticamente
+    for(const c of channels) if(!c.audio&&c.role==="alt")c.role="off";
+    msg(`${label}: ${notes.length} notas detectadas. Revisa en la vista previa; funciona mejor con la voz sola (sin instrumental).`);
+    drawChannels(); build();
+  }catch(err){msg("No se pudo analizar el audio: "+(err.message||"formato no admitido"),true)}
+  $(btn).disabled=false;
+}
+$("anBF").onclick=()=>analyze("bf","anBF","voz jugador");
+$("anDad").onclick=()=>analyze("dad","anDad","voz oponente");
+
+$("dl").onclick=()=>{
+  const d=$("diff").value, name=($("song").value.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"")||"chart")+(d==="easy"||d==="hard"?"-"+d:"");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(result.chart,null,"\t")],{type:"application/json"}));
+  a.download=name+".json"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(result.chart));msg("Chart copiado.")}catch{msg("Este navegador no dejó copiar; usa Descargar.",true)}};
+
+/* ===== Vista previa ===== */
+let playing=false, t0=0, from=0, raf=0, ac=null, next=0;
+const duration=()=>result&&result.view.length?result.view[result.view.length-1].t+2000:1000;
+const COL=["#c24b99","#00c8ff","#12fa05","#f9393f"], ARROW=["←","↓","↑","→"];
+function draw(t){
+  const c=$("cv"), r=devicePixelRatio||1, w=c.clientWidth, h=c.clientHeight;
+  c.width=w*r;c.height=h*r; const g=c.getContext("2d"); g.scale(r,r);
+  const lw=w/8.6, x=(side,l)=>(side==="dad"?0:w-4*lw)+l*lw+lw/2, top=44, px=0.35;
+  g.textAlign="center";g.textBaseline="middle";
+  g.fillStyle="#a89fc4";g.font="12px system-ui";g.fillText(window.FM?FM.tr("OPONENTE"):"OPONENTE",2*lw,10);g.fillText(window.FM?FM.tr("JUGADOR"):"JUGADOR",w-2*lw,10);
+  g.font=`bold ${lw*0.6}px system-ui`;
+  for(const s of ["dad","bf"])for(let l=0;l<4;l++){g.fillStyle="#554c73";g.fillText(ARROW[l],x(s,l),top)}
+  if(!result)return;
+  for(const n of result.view){
+    const y=top+(n.t-t)*px; if(y>h+20)break; if(y+n.sus*px<top-8)continue;
+    const cx=x(n.side,n.lane);
+    if(n.sus){g.fillStyle=COL[n.lane]+"88";const a=Math.max(y,top);g.fillRect(cx-lw*0.12,a,lw*0.24,y+n.sus*px-a)}
+    if(y>=top-8){g.fillStyle=COL[n.lane];g.fillText(ARROW[n.lane],cx,y);if(n.type){g.fillStyle="#fff";g.fillRect(cx-3,y+lw*0.3,6,3)}}
+  }
+  g.fillStyle="#a89fc4";g.font="12px system-ui";g.fillText((t/1000).toFixed(1)+" s",w/2,10);
+}
+function beep(n){
+  const o=ac.createOscillator(), v=ac.createGain(); o.type="square"; o.frequency.value=(n.side==="bf"?440:220)*2**([0,3,5,7][n.lane]/12);
+  v.gain.setValueAtTime(0.06,ac.currentTime); v.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.12); o.connect(v).connect(ac.destination); o.start(); o.stop(ac.currentTime+0.13);
+}
+function stop(){
+  playing=false;cancelAnimationFrame(raf);Object.values(audio).forEach(a=>a.pause());$("play").textContent="▶ Probar";
+}
+$("play").onclick=()=>{
+  if(playing)return stop();
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)(); ac.resume();
+  from=+$("seek").value/1000*duration(); if(from>=duration()-100)from=0;
+  Object.values(audio).forEach(a=>{a.currentTime=from/1000;a.play().catch(()=>{})});
+  t0=performance.now(); playing=true; $("play").textContent="⏸ Pausa";
+  next=result.view.findIndex(n=>n.t>=from); if(next<0)next=result.view.length;
+  const main=audio.inst||audio.dad||audio.bf;
+  const loop=()=>{
+    if(!playing)return;
+    const t=main&&!main.paused?main.currentTime*1000:from+performance.now()-t0;
+    while(next<result.view.length&&result.view[next].t<=t){ if(!main)beep(result.view[next]); next++ }
+    $("seek").value=t/duration()*1000; draw(t);
+    if(t>duration())return stop();
+    raf=requestAnimationFrame(loop);
+  };
+  loop();
+};
+$("seek").oninput=()=>{stop();draw(+$("seek").value/1000*duration())};
+addEventListener("resize",()=>draw(+$("seek").value/1000*duration()));
+build();
+</script>
+</body>
+</html>

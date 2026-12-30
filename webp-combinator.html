@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Webp Combinator</title>
+<link rel="icon" href="icono-webpcombinator.png">
+<script src="comun.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0c1224;--card:#141d38;--line:#2a3a6b;--ac:#4d9bff}
+body{background:var(--bg);color:#fff;overflow-wrap:anywhere;font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;line-height:1.4}
+#drop{display:block;background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:24px;text-align:center;cursor:pointer}
+#list{list-style:none;padding:0}
+#list li{display:flex;align-items:center;gap:8px;margin:6px 0}
+#list img{width:52px;height:52px;object-fit:contain}
+#list span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h1{color:var(--ac)}
+button,select,input[type=number]{font:inherit;padding:8px 12px;border-radius:8px;color:#fff;background:var(--card);border:1px solid var(--line)}
+#msg{white-space:pre-line}
+label.o{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+#go,#dl{width:100%;box-sizing:border-box;display:block;text-align:center;margin-top:12px}
+#out{max-width:100%;margin-top:12px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>Webp Combinator</h1>
+<label id="drop">Toca o arrastra aquí tus archivos WebP
+<input id="files" type="file" accept="image/webp" multiple hidden></label>
+<ul id="list"></ul>
+<label class="o">Modo <select id="mode">
+<option value="seq">Animación (uno tras otro)</option>
+<option value="h">Lado a lado</option>
+<option value="v">Uno debajo de otro</option>
+<option value="g">Cuadrícula</option></select></label>
+<label class="o">Ms por imagen fija <input id="ms" type="number" value="500" min="20" step="10"></label>
+<label class="o">Calidad (1-100) <input id="q" type="number" value="90" min="1" max="100"></label>
+<button id="go">Unir</button>
+<p id="msg" role="status"></p>
+<img id="out" alt="Resultado" hidden>
+<a id="dl" download="unido.webp" hidden><button type="button">Descargar WebP</button></a>
+<script>
+const $=id=>document.getElementById(id);
+let items=[];
+const say=t=>$('msg').textContent=t;
+
+async function load(file){
+  const url=URL.createObjectURL(file);
+  let frames=[];
+  if(window.ImageDecoder){
+    const d=new ImageDecoder({data:await file.arrayBuffer(),type:'image/webp'});
+    await d.tracks.ready; await d.completed;
+    const n=d.tracks.selectedTrack.frameCount;
+    for(let i=0;i<n;i++){
+      const {image}=await d.decode({frameIndex:i});
+      frames.push({img:await createImageBitmap(image),ms:n>1?Math.max(20,Math.round((image.duration||100000)/1000)):0});
+      image.close();
+    }
+    d.close();
+  } else frames=[{img:await createImageBitmap(file),ms:0}];
+  return {name:file.name,url,frames,w:frames[0].img.width,h:frames[0].img.height};
+}
+
+async function add(files){
+  for(const f of files){
+    try{items.push(await load(f));}catch(e){say('No se pudo leer '+f.name);}
+  }
+  render();
+}
+
+function render(){
+  $('list').textContent='';
+  items.forEach((it,i)=>{
+    const li=document.createElement('li'),img=new Image(),s=document.createElement('span');
+    img.src=it.url; s.textContent=it.name; s.setAttribute('data-no-tr',''); li.append(img,s);
+    [['↑',-1],['↓',1],['✕',0]].forEach(([t,d])=>{
+      const b=document.createElement('button'); b.textContent=t;
+      b.onclick=()=>{
+        if(!d) items.splice(i,1);
+        else if(items[i+d]) [items[i],items[i+d]]=[items[i+d],items[i]];
+        render();
+      };
+      li.append(b);
+    });
+    $('list').append(li);
+  });
+}
+
+$('files').onchange=e=>{add([...e.target.files]);e.target.value='';};
+$('drop').ondragover=e=>e.preventDefault();
+$('drop').ondrop=e=>{e.preventDefault();add([...e.dataTransfer.files]);};
+
+function fit(ctx,img,x,y,w,h){
+  const s=Math.min(w/img.width,h/img.height);
+  ctx.drawImage(img,x+(w-img.width*s)/2,y+(h-img.height*s)/2,img.width*s,img.height*s);
+}
+
+// Devuelve {w,h,frames:[{ms,draw}]}
+function plan(mode,still){
+  const W=Math.max(...items.map(i=>i.w)),H=Math.max(...items.map(i=>i.h));
+  if(mode==='seq') return {w:W,h:H,frames:items.flatMap(it=>it.frames.map(f=>(
+    {ms:f.ms||still,draw:c=>fit(c,f.img,0,0,W,H)})))};
+  const cols=mode==='h'?items.length:mode==='v'?1:Math.ceil(Math.sqrt(items.length));
+  const rows=Math.ceil(items.length/cols);
+  const cw=mode==='h'?null:W, ch=mode==='v'?null:H;
+  let x=0,y=0;
+  const boxes=items.map((it,i)=>{
+    if(mode==='h'){const w=Math.round(it.w*H/it.h),b=[x,0,w,H];x+=w;return b;}
+    if(mode==='v'){const h=Math.round(it.h*W/it.w),b=[0,y,W,h];y+=h;return b;}
+    return [(i%cols)*cw,Math.floor(i/cols)*ch,cw,ch];
+  });
+  const size={w:mode==='h'?x:cols*W,h:mode==='v'?y:rows*H};
+  // Línea de tiempo común: cada animación se repite hasta que termine la más larga
+  const len=it=>it.frames.reduce((a,f)=>a+f.ms,0);
+  const total=Math.max(...items.map(len));
+  const times=new Set([0]);
+  if(total) items.forEach(it=>{
+    if(it.frames.length<2) return;
+    let t=0;
+    for(let k=0;t<total;k++){t+=it.frames[k%it.frames.length].ms;if(t<total)times.add(t);}
+  });
+  const ts=[...times].sort((a,b)=>a-b);
+  const at=(it,t)=>{
+    if(it.frames.length<2) return it.frames[0].img;
+    t%=len(it);
+    for(const f of it.frames){if(t<f.ms)return f.img;t-=f.ms;}
+    return it.frames[0].img;
+  };
+  return {...size,frames:ts.map((t,i)=>({ms:total?(ts[i+1]??total)-t:0,
+    draw:c=>items.forEach((it,j)=>fit(c,at(it,t),...boxes[j]))}))};
+}
+
+const le=(v,n)=>Uint8Array.from({length:n},(_,i)=>(v>>>(8*i))&255);
+const cat=a=>{const o=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length;}return o;};
+const tag=s=>new TextEncoder().encode(s);
+const chunk=(id,d)=>cat([tag(id),le(d.length,4),d,new Uint8Array(d.length&1)]);
+
+// Extrae los datos de imagen de un WebP fijo
+async function imageChunks(blob){
+  const b=new Uint8Array(await blob.arrayBuffer()),dv=new DataView(b.buffer),out=[];
+  let alpha=false;
+  for(let p=12;p+8<=b.length;){
+    const id=String.fromCharCode(...b.subarray(p,p+4)),n=dv.getUint32(p+4,true);
+    if(['ALPH','VP8 ','VP8L'].includes(id)){
+      out.push(chunk(id,b.subarray(p+8,p+8+n)));
+      if(id!=='VP8 ') alpha=true;
+    }
+    p+=8+n+(n&1);
+  }
+  return {data:cat(out),alpha};
+}
+
+async function build(){
+  if(!items.length) return say('Primero añade algún WebP.');
+  const still=Math.max(20,+$('ms').value||500);
+  const q=Math.min(100,Math.max(1,+$('q').value||90))/100;
+  const p=plan($('mode').value,still);
+  if(p.w>16383||p.h>16383) return say('El resultado supera 16383 px, el límite de WebP. Usa cuadrícula o imágenes más pequeñas.');
+  if(p.frames.length>2000) return say('Demasiados fotogramas (más de 2000).');
+  const cv=document.createElement('canvas');cv.width=p.w;cv.height=p.h;
+  const ctx=cv.getContext('2d');
+  const parts=[];let alpha=false,last;
+  for(let i=0;i<p.frames.length;i++){
+    say(`Procesando ${i+1}/${p.frames.length}…`);
+    ctx.clearRect(0,0,p.w,p.h);p.frames[i].draw(ctx);
+    last=await new Promise(r=>cv.toBlob(r,'image/webp',q));
+    if(!last||last.type!=='image/webp') return say('Este navegador no puede crear WebP (pasa en Safari/iPhone). Ábrelo en Chrome, Edge o Firefox en computadora o Android.');
+    if(p.frames.length>1){
+      const c=await imageChunks(last);alpha=alpha||c.alpha;
+      parts.push(chunk('ANMF',cat([le(0,3),le(0,3),le(p.w-1,3),le(p.h-1,3),le(Math.min(p.frames[i].ms,0xffffff),3),le(2,1),c.data])));
+    }
+  }
+  let blob=last;
+  if(parts.length){
+    const body=cat([tag('WEBP'),
+      chunk('VP8X',cat([le(alpha?0x12:0x02,4),le(p.w-1,3),le(p.h-1,3)])),
+      chunk('ANIM',cat([le(0,4),le(0,2)])),...parts]);
+    blob=new Blob([tag('RIFF'),le(body.length,4),body],{type:'image/webp'});
+  }
+  if($('out').src) URL.revokeObjectURL($('out').src);
+  const url=URL.createObjectURL(blob);
+  $('out').src=$('dl').href=url;
+  $('out').hidden=$('dl').hidden=false;
+  say(`Listo: ${p.w}×${p.h} px, ${p.frames.length} fotograma(s), ${(blob.size/1024).toFixed(0)} KB.`
+    +(window.ImageDecoder?'':'\nEste navegador solo usa el primer fotograma de los WebP animados.'));
+}
+$('go').onclick=async()=>{$('go').disabled=true;try{await build();}catch(e){say('Error: '+e.message);}$('go').disabled=false;};
+</script>
+</body>
+</html>
